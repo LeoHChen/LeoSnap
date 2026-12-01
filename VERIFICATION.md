@@ -2,6 +2,13 @@
 
 Checked on November 30, 2026.
 
+## Completed for v0.6
+
+- The Chrome integration test has a second fixture whose containers keep their height when content is removed: a minimum height on the page shell and body, a column with its own minimum height stretched beside the article, and a block sized by script with absolutely positioned children. Before the fix, ending a capture at its “Comments” heading printed 6 pages; it now prints 1, ending before or after the heading as chosen, with the kept text present and the text below absent. Inline styles, document height, window width, and the selection are identical before and after.
+- Live captures ending at a heading on Wikipedia and MDN still produce the same page counts as in v0.5. The site where blank pages were first seen was not available to test against, so that page is a manual check.
+- The extension is renamed LeoSnap in the manifest, the popup, preview and settings pages, and the PDFs it writes; the capture store keeps its existing name so saved captures and preferences carry over. The Chrome test checks the name on all three pages.
+- 33 Node tests and the full Chrome integration test pass.
+
 ## Completed for v0.5
 
 - 33 Node tests pass. New ones cover page-number placement, the source page (line wrapping, escaping, link annotation, capture time), appending it to an existing PDF as an incremental update with valid cross-reference entries, reading the page count, the layout-width rules, the reflow, zoom-out, and nearly-empty-last-page paths, capture bounds with an early end, and the order and restoration of selection handling.
@@ -63,7 +70,7 @@ The original review exercised the extension's capture, preview, PNG, and PDF cod
 ## First installed-extension check
 
 1. Unzip the release and load its folder unpacked, then open a normal long article with DevTools closed and other browser automation stopped.
-2. Scroll partway down, invoke Full Page Capture, and confirm the capture preview opens with the article beginning and footer present. Check that the source tab returns to the original scroll position.
+2. Scroll partway down, invoke LeoSnap, and confirm the capture preview opens with the article beginning and footer present. Check that the source tab returns to the original scroll position.
 3. Download PNG and PDF. Confirm the chosen files open, the PDF has one continuous page, and neither output is missing the bottom of the article.
 4. Try the image-preloading option on a page with lazy-loaded photographs. Confirm the debugging banner disappears afterward.
 5. If capture is blocked by Chrome, policy, or another attached debugger, confirm an explanation appears and the source page remains usable.

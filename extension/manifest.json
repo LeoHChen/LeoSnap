@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Full Page Capture",
-  "version": "0.5.0",
+  "name": "LeoSnap: Full Page Screenshot & PDF",
+  "short_name": "LeoSnap",
+  "version": "0.6.0",
   "description": "Capture a whole webpage locally. Preview and download a PNG or a paginated, text-based PDF.",
   "minimum_chrome_version": "118",
   "permissions": ["activeTab", "debugger", "downloads", "storage"],

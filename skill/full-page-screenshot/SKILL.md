@@ -38,4 +38,4 @@ Link the finished PDF and image in the final response using the session's suppor
 
 ## Companion extension
 
-When the user has installed Full Page Capture, they can use its toolbar button, then download PNG or PDF from its preview. Its temporary debugger attachment can conflict with other automation on that tab; finish or release the automation session before asking the user to use the extension. Extension installation is a separate browser action and is not implied by a request merely to take a screenshot.
+When the user has installed the LeoSnap extension (formerly Full Page Capture), they can use its toolbar button, then download PNG or PDF from its preview. Its temporary debugger attachment can conflict with other automation on that tab; finish or release the automation session before asking the user to use the extension. Extension installation is a separate browser action and is not implied by a request merely to take a screenshot.

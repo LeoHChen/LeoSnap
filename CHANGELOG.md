@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.6 — 2026-12-01
+
+- Rename the extension to **LeoSnap** (formerly Full Page Capture). The store name is “LeoSnap: Full Page Screenshot & PDF”. Saved captures and preferences carry over, and release archives are now named `leosnap-vX.Y.zip`.
+- Fix blank pages at the end of a text PDF when the capture ends at selected text. Containers that kept their height after the content below the selection was removed (minimum heights, heights set by script, stretched columns) now end with the content. The cut is also located again after the page is reflowed to the print width.
+- New icon: a long page running through a capture frame, showing that the capture goes beyond what is on screen. Its sources are `docs/icon.svg` and a simplified `docs/icon-small.svg` for the 16 px size.
+- Reorganise the README around features, capture options, PDF formats, and limits.
+
 ## v0.5 — 2026-11-30
 
 - Number the pages of paginated PDFs when a capture runs to more than one page.

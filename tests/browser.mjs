@@ -11,6 +11,7 @@ import {appendSourcePage, pdfPageCount} from '../extension/pdf.mjs';
 
 const profile = await mkdtemp(join(tmpdir(), 'full-page-capture-test-'));
 const fixture = await readFile(new URL('./fixtures/cleanup.html', import.meta.url));
+const selectionFixture = await readFile(new URL('./fixtures/selection.html', import.meta.url));
 const assets = new Map(await Promise.all([
   'options.html', 'options.mjs', 'settings.mjs', 'pdf.mjs', 'style.css',
   'preview.html', 'preview.mjs', 'store.mjs', 'paginate.mjs', 'version.mjs', 'popup.html', 'popup.mjs', 'bytes.mjs',
@@ -23,7 +24,7 @@ const server = createServer((request, response) => {
     return;
   }
   response.setHeader('Content-Type', 'text/html');
-  response.end(fixture);
+  response.end(path === '/selection' ? selectionFixture : fixture);
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const url = `http://127.0.0.1:${server.address().port}/`;
@@ -210,6 +211,34 @@ try {
   assert.equal(detached, 8);
   if (process.env.FPC_SAVE_PDF) await writeFile(process.env.FPC_SAVE_PDF, textPdf);
 
+  // Containers that keep their height after the content below the selection is
+  // removed (minimum heights, heights set by script, stretched columns) must not
+  // leave blank pages at the end of the text PDF.
+  await send('Page.navigate', {url: `${url}selection`});
+  for (let count = 0; count < 100 && !(await evaluate('document.readyState === "complete" && !!document.querySelector("#stop")')); count++) {
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  const selectionState = () => evaluate(`({
+    styles: [...document.querySelectorAll('*')].map(element => element.getAttribute('style')),
+    height: document.documentElement.scrollHeight, width: innerWidth, selected: getSelection().toString()
+  })`);
+  const untrimmed = await capturePage(api, 7, {preload: false, hideFixedBottom: false, textPdf: true, endAtSelection: 'off'});
+  assert.ok(untrimmed.pdfPages >= 4, `whole fixture spans several pages (${untrimmed.pdfPages})`);
+  const trimmed = {};
+  for (const mode of ['before', 'after']) {
+    await evaluate('getSelection().selectAllChildren(document.querySelector("#stop"))');
+    const beforeCapture = await selectionState();
+    const stopBox = await evaluate('(() => { const rect = document.querySelector("#stop").getBoundingClientRect(); return {top: rect.top + scrollY, bottom: rect.bottom + scrollY}; })()');
+    const result = await capturePage(api, 7, {preload: false, hideFixedBottom: false, textPdf: true, endAtSelection: mode});
+    assert.equal(result.pdfError, undefined);
+    assert.equal(result.height, Math.ceil(mode === 'before' ? stopBox.top - 4 : stopBox.bottom + 8));
+    assert.equal(result.pdfPages, 1, `text PDF ends ${mode} the selection without trailing blank pages (${result.pdfPages} pages)`);
+    assert.deepEqual(await selectionState(), beforeCapture, 'heights, styles, window and selection restored');
+    trimmed[mode] = result;
+    if (process.env.FPC_SAVE_PDF) await writeFile(process.env.FPC_SAVE_PDF.replace(/\.pdf$/, `-selection-${mode}.pdf`), Buffer.from(result.pdfData, 'base64'));
+  }
+  await evaluate('getSelection().removeAllRanges()');
+
   // Exercise the real settings page and preview with storage/downloads stubs.
   // Preferences survive reloads; downloads are recorded, not written to disk.
   await send('Page.enable');
@@ -242,6 +271,9 @@ try {
   assert.equal(await evaluate('document.querySelector("#pdf-format").value'), 'text');
   const shownVersion = () => evaluate('document.querySelector(".brand [data-version]").textContent');
   assert.equal(await shownVersion(), 'v9.8.7', 'settings page shows the manifest version');
+  const shownName = () => evaluate('document.querySelector(".brand").textContent.replace(/[^A-Za-z]/g, "").replace(/v$/, "")');
+  assert.equal(await shownName(), 'LEOSNAP');
+  assert.equal(await evaluate('document.title'), 'Download settings — LeoSnap');
   const submit = async (folder, askWhere, pdfFormat = 'text') => {
     await evaluate(`(() => {
       document.querySelector('#folder').value = ${JSON.stringify(folder)};
@@ -285,6 +317,7 @@ try {
   await evaluate('document.querySelector("#png").click()');
   await waitFor('window.requestedDownloads.length === 1');
   assert.equal(await shownVersion(), 'v9.8.7', 'preview shows the manifest version');
+  assert.equal(await shownName(), 'LEOSNAP');
   const png = await evaluate('window.requestedDownloads[0]');
   assert.ok(png.filename.startsWith('screenshots/') && png.filename.endsWith('.png'));
   assert.equal(png.saveAs, false);
@@ -343,6 +376,8 @@ try {
   await send('Page.navigate', {url: `${url}popup.html`});
   await waitFor('!!document.querySelector("#capture")');
   await waitFor('document.querySelector(".brand [data-version]").textContent === "v9.8.7"');
+  assert.equal(await shownName(), 'LEOSNAP');
+  assert.equal(await evaluate('document.title'), 'LeoSnap');
   console.log(JSON.stringify({passed: true, versionShown: 'popup, preview, settings', baselineHeight: baseline.height, cleanedHeight: cleaned.height,
     cleanup: cleaned.cleanup, originalPixels, cleanPixels, restoredOnSuccessAndFailure: true,
     endAtSelection: 'after and before a selection, whole page without one',

@@ -292,8 +292,11 @@ export async function capturePage(api, tabId, {preload = true, hideFixedBottom =
     if (textPdf) {
       try {
         const contextId = await isolatedWorld();
-        if (ended) {
-          // The print cannot be clipped like the screenshot, so drop what lies below.
+        // The print cannot be clipped like the screenshot, so drop what is laid
+        // out below the selection. Repeated whenever the layout width changes,
+        // because what ends up below depends on the layout.
+        const endAtSelected = async () => {
+          if (!ended) return;
           const hidden = await command('Runtime.evaluate', {
             expression: selectionExpression(`${hideToken}-end`, 'hide'),
             contextId,
@@ -301,7 +304,8 @@ export async function capturePage(api, tabId, {preload = true, hideFixedBottom =
             timeout: 5000,
           });
           if (hidden.exceptionDetails) throw new Error('The page could not be shortened to the selected text.');
-        }
+        };
+        await endAtSelected();
         const measure = async () => (await command('Runtime.evaluate', {
           expression: `(${measureContent})()`,
           contextId,
@@ -323,6 +327,7 @@ export async function capturePage(api, tabId, {preload = true, hideFixedBottom =
           widthEmulated = true;
           await command('Emulation.setDeviceMetricsOverride', {width, height: 0, deviceScaleFactor: 0, mobile: false});
           await command('Runtime.evaluate', {expression: 'new Promise(resolve => setTimeout(resolve, 300))', awaitPromise: true, timeout: 3000});
+          await endAtSelected();
           const state = await measure() || {};
           layoutHeight = Number(state.scrollHeight) || layoutHeight;
           return state;
@@ -356,6 +361,8 @@ export async function capturePage(api, tabId, {preload = true, hideFixedBottom =
             await command('Emulation.clearDeviceMetricsOverride').catch(() => {});
           }
         }
+        // Once more in the layout that is about to be printed, whichever path led here.
+        if (widthEmulated) await endAtSelected();
         mediaEmulated = true;
         await command('Emulation.setEmulatedMedia', {media: 'screen'});
         const print = (width, numbered) => command('Page.printToPDF', {

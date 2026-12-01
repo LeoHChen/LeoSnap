@@ -63,7 +63,7 @@ test('a single page is not numbered; a source page names the URL as a link witho
   assert.equal(pdfPageCount(pdf), 3);
   assert.ok(text.includes('(1 / 2) Tj') && text.includes('(2 / 2) Tj') && !text.includes('/ 3) Tj'));
   assert.ok(text.includes('(Captured from) Tj'));
-  assert.ok(text.includes('(Captured 2026-11-30 09:05 with Full Page Capture) Tj'));
+  assert.ok(text.includes('(Captured 2026-11-30 09:05 with LeoSnap) Tj'));
   // Courier lines of at most 78 characters, with PDF-special and non-ASCII characters made safe.
   const encoded = 'https://example.org/a%20\\(b\\)\\\\c?q=%E5%8F%B0%E6%B9%BE&x=' + 'y'.repeat(100);
   assert.ok(text.includes(`/URI (${encoded})`));
@@ -72,7 +72,7 @@ test('a single page is not numbered; a source page names the URL as a link witho
   assert.ok(lines.length === 2 && lines.every(line => line.replace(/\\(.)/g, '$1').length <= 78));
   assert.match(text, /\/Annots \[<< \/Type \/Annot \/Subtype \/Link \/Rect \[70 644 542 674\]/);
   const undated = Buffer.from(jpegPagesToPdf([{jpeg}], {source: {url: 'https://example.org/'}})).toString('latin1');
-  assert.ok(undated.includes('(Captured with Full Page Capture) Tj') && !undated.includes(' / '));
+  assert.ok(undated.includes('(Captured with LeoSnap) Tj') && !undated.includes(' / '));
 });
 test('a source page is appended to an existing PDF as an incremental update', () => {
   const jpeg = fixtureJpeg(1080, 1000);

@@ -69,7 +69,7 @@ function sourcePage({url, created}, page = LETTER) {
   let content = `BT\n/F1 10 Tf\n0.4 g\n${left} ${top} Td\n(Captured from) Tj\nET\nBT\n/F2 10 Tf\n0.1 0.25 0.6 rg\n14 TL\n${left} ${top - 22} Td\n`;
   for (const line of lines) content += `${pdfString(line)} Tj\nT*\n`;
   const bottom = top - 22 - 14 * (lines.length - 1);
-  content += `ET\nBT\n/F1 10 Tf\n0.4 g\n${left} ${bottom - 30} Td\n${pdfString(`${when ? `Captured ${when} with` : 'Captured with'} Full Page Capture`)} Tj\nET\n`;
+  content += `ET\nBT\n/F1 10 Tf\n0.4 g\n${left} ${bottom - 30} Td\n${pdfString(`${when ? `Captured ${when} with` : 'Captured with'} LeoSnap`)} Tj\nET\n`;
   return {
     width: page.width,
     height: page.height,
@@ -119,7 +119,7 @@ function writePdf(images, pages, title) {
     object(contentId(index), `<< /Length ${content.length} >>`, content);
   });
   fonts.forEach((font, index) => object(fontId(index), font));
-  object(infoId, `<< /Title <${pdfTextHex(String(title))}> /Producer <${pdfTextHex('Full Page Capture')}> >>`);
+  object(infoId, `<< /Title <${pdfTextHex(String(title))}> /Producer <${pdfTextHex('LeoSnap')}> >>`);
   const xref = length;
   add(encode(`xref\n0 ${infoId + 1}\n0000000000 65535 f \n${offsets.slice(1).map(n => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${infoId + 1} /Root 1 0 R /Info ${infoId} 0 R >>\nstartxref\n${xref}\n%%EOF\n`));
   const pdf = new Uint8Array(length);
@@ -132,7 +132,7 @@ function writePdf(images, pages, title) {
 }
 
 // One continuous page sized to the image.
-export function jpegToPdf(jpeg, {unitScale = 0.75, title = 'Full Page Capture'} = {}) {
+export function jpegToPdf(jpeg, {unitScale = 0.75, title = 'LeoSnap capture'} = {}) {
   const size = jpegSize(jpeg);
   const requestedScale = Number.isFinite(unitScale) && unitScale > 0 ? unitScale : 0.75;
   const scale = Math.min(requestedScale, 14000 / size.width, 14000 / size.height);
@@ -168,7 +168,7 @@ export function planPages(height, rows, adjust) {
 // embedded image; slices with their own JPEG embed only that page's pixels.
 // Two or more pages are numbered. `source` ({url, created}) adds a closing page
 // that names the captured URL.
-export function jpegPagesToPdf(slices, {title = 'Full Page Capture', page = LETTER, source} = {}) {
+export function jpegPagesToPdf(slices, {title = 'LeoSnap capture', page = LETTER, source} = {}) {
   if (!slices?.length) throw new Error('There is nothing to paginate.');
   const boxWidth = page.width - 2 * page.margin;
   const boxHeight = page.height - 2 * page.margin;
