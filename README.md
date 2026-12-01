@@ -18,7 +18,7 @@ Current version: **0.6.0**. See the [changelog](CHANGELOG.md) for what each vers
 
 ## Install
 
-Download `leosnap-vX.Y.zip` from the [latest release](https://github.com/LeoHChen/full-page-capture/releases/latest) and unzip it, or clone this repository and use its `extension` folder.
+Download `leosnap-vX.Y.zip` from the [latest release](https://github.com/LeoHChen/LeoSnap/releases/latest) and unzip it, or clone this repository and use its `extension` folder.
 
 1. Keep the folder somewhere permanent (moving it later breaks the unpacked install).
 2. Open `chrome://extensions` in Chrome.
@@ -40,7 +40,7 @@ Open an ordinary webpage, click the extension (or press `Alt+Shift+P`; change it
 
 **Clean page: ads, floating items & footer** is optional and off by default. Turn it on to remove likely ad containers and ad frames, floating toolbars and images, and the site's regular footer from both PNG and PDF. Ads and site footers are collapsed before measuring the page, so their space can be removed too. Article and section footers, inline images, main content, dialogs, consent prompts, and large fixed content panels are preserved. Smart cleanup takes precedence over the simpler bottom-overlay setting while enabled.
 
-The preview reports how many containers were removed. Detection uses local page structure and positioning, so unusual markup can be missed or misclassified; turn cleanup off and recapture if needed. It does not block network ads, bypass access barriers, inspect iframe contents or shadow DOM, or continually remove content inserted after preparation. Fixed minimum heights on a site can leave blank space. Original inline styles and scroll position are restored after capture, including screenshot failure. See [the feature plan](docs/smart-cleanup-plan.md) and [issue #1](https://github.com/LeoHChen/full-page-capture/issues/1).
+The preview reports how many containers were removed. Detection uses local page structure and positioning, so unusual markup can be missed or misclassified; turn cleanup off and recapture if needed. It does not block network ads, bypass access barriers, inspect iframe contents or shadow DOM, or continually remove content inserted after preparation. Fixed minimum heights on a site can leave blank space. Original inline styles and scroll position are restored after capture, including screenshot failure. See [the feature plan](docs/smart-cleanup-plan.md) and [issue #1](https://github.com/LeoHChen/LeoSnap/issues/1).
 
 ### Ending the capture early
 
