@@ -3,9 +3,10 @@ import {DEFAULT_SETTINGS, loadSettings, saveSettings, validateFolder} from './se
 const form = document.querySelector('#settings-form');
 const folder = document.querySelector('#folder');
 const askWhere = document.querySelector('#ask-where');
+const pdfFormat = document.querySelector('#pdf-format');
 const status = document.querySelector('#settings-status');
 const destination = document.querySelector('#destination');
-const controls = [...form.querySelectorAll('input, button')];
+const controls = [...form.querySelectorAll('input, select, button')];
 const disable = value => controls.forEach(control => { control.disabled = value; });
 
 function showDestination() {
@@ -22,18 +23,20 @@ function showDestination() {
 function populate(settings) {
   folder.value = settings.folder;
   askWhere.checked = settings.askWhere;
+  pdfFormat.value = settings.pdfFormat;
   showDestination();
 }
 
 folder.addEventListener('input', () => { status.textContent = 'Unsaved changes'; showDestination(); });
 askWhere.addEventListener('change', () => { status.textContent = 'Unsaved changes'; showDestination(); });
+pdfFormat.addEventListener('change', () => { status.textContent = 'Unsaved changes'; });
 
 async function persist(settings) {
   disable(true);
   status.textContent = 'Saving…';
   try {
     populate(await saveSettings(chrome, settings));
-    status.textContent = 'Saved. Applies to your next PNG or PDF download, including previews already open.';
+    status.textContent = 'Saved. The folder applies to your next download, including previews already open. A text PDF is made during capture, so that format applies from your next capture.';
   } catch (error) {
     status.textContent = `Could not save: ${error.message}`;
     showDestination();
@@ -44,7 +47,7 @@ async function persist(settings) {
 
 form.addEventListener('submit', event => {
   event.preventDefault();
-  persist({folder: folder.value, askWhere: askWhere.checked});
+  persist({folder: folder.value, askWhere: askWhere.checked, pdfFormat: pdfFormat.value});
 });
 document.querySelector('#reset').addEventListener('click', () => persist(DEFAULT_SETTINGS));
 

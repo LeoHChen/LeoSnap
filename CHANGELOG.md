@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.4 — 2026-11-30
+
+- Paginate PDFs to US Letter (8.5 × 11 in) instead of one tall page.
+- Default to a text PDF made by Chrome's print engine during capture: selectable, searchable text and a much smaller file than an embedded screenshot. On-screen styles and layout width are kept, and fixed-position elements are pinned so they are not repeated on every sheet.
+- Add a **PDF format** choice in Download settings: Letter pages with text, Letter pages cut from the screenshot, or the previous single continuous page.
+- Cut screenshot pages at blank rows near the bottom of each page so lines of text are not sliced. Each page embeds only its own pixels.
+- Fall back to screenshot pages, with the reason shown in the preview, when a text PDF is unavailable. A print failure never fails the capture.
+- The skill's converter writes Letter pages by default and keeps the single page behind `--continuous`.
+
 ## v0.3 — 2026-09-08
 
 - Default PNG and PDF downloads to `screenshots/` inside Chrome's configured Downloads directory (normally `~/Downloads/screenshots`).

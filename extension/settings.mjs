@@ -1,6 +1,10 @@
 import {captureFilename} from './pdf.mjs';
 
-export const DEFAULT_SETTINGS = Object.freeze({folder: 'screenshots', askWhere: false});
+// text: Letter pages with selectable text from Chrome's print engine.
+// image: Letter pages cut from the screenshot. continuous: one tall screenshot page.
+export const PDF_FORMATS = Object.freeze(['text', 'image', 'continuous']);
+export const DEFAULT_SETTINGS = Object.freeze({folder: 'screenshots', askWhere: false, pdfFormat: 'text'});
+const pdfFormat = value => PDF_FORMATS.includes(value) ? value : DEFAULT_SETTINGS.pdfFormat;
 
 export function validateFolder(value) {
   if (typeof value !== 'string') throw new Error('Enter a folder name inside Downloads.');
@@ -26,11 +30,16 @@ export async function loadSettings(api) {
   return {
     folder: downloadSettings?.folder ?? DEFAULT_SETTINGS.folder,
     askWhere: downloadSettings?.askWhere === true,
+    pdfFormat: pdfFormat(downloadSettings?.pdfFormat),
   };
 }
 
 export async function saveSettings(api, settings) {
-  const valid = {folder: validateFolder(settings.folder), askWhere: settings.askWhere === true};
+  const valid = {
+    folder: validateFolder(settings.folder),
+    askWhere: settings.askWhere === true,
+    pdfFormat: pdfFormat(settings.pdfFormat),
+  };
   await api.storage.local.set({downloadSettings: valid});
   return valid;
 }

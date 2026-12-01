@@ -2,7 +2,10 @@
 .settings { max-width: 640px; }
 .settings h1 { font-family: Georgia, serif; font-weight: 400; }
 .settings form { margin-top: 28px; }
-.settings label[for="folder"] { display: block; font-weight: 600; }
+.settings label[for="folder"], .settings label[for="pdf-format"] { display: block; font-weight: 600; }
+.settings label[for="pdf-format"] { margin-top: 28px; }
+.settings select { width: 100%; padding: 12px; margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); font: inherit; }
+.settings select:focus-visible { outline: 3px solid #c77b3a; outline-offset: 4px; }
 .settings input[type="text"] { width: 100%; height: auto; padding: 12px; margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; background: white; color: var(--ink); font: inherit; }
 .settings input[aria-invalid="true"] { border-color: #8c2d26; }
 .settings .buttons { margin-top: 24px; flex-wrap: wrap; }

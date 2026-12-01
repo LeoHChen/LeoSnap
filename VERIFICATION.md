@@ -1,6 +1,17 @@
 # Verification
 
-Checked on September 8, 2026.
+Checked on November 30, 2026.
+
+## Completed for v0.4
+
+- 27 Node tests pass. New ones cover multi-page PDF structure and cross-reference offsets, Letter page boxes, shared and per-page images, page planning without lost rows, blank-row break detection, the print command order and parameters, restoration after print failures, and the PDF format setting.
+- `npm run test:browser` runs the real `capturePage()` with the text PDF enabled in headless Chrome. While printing, no element is `position: fixed`, screen media is active, and cleanup is still applied. The result is a 2-page PDF with 612 × 792 pt page boxes. Exact inline styles, fixed positioning, and scroll position are restored after success and after an injected `Page.printToPDF` failure, which leaves the screenshot intact and records the reason.
+- The real preview downloads the capture's text PDF byte-for-byte by default, Letter screenshot pages when that format is saved, and one continuous page when that is saved. A capture without a text PDF falls back to screenshot pages and shows why. The settings page loads, persists, and resets the PDF format.
+- A live article (en.wikipedia.org/wiki/PDF, 1,440 CSS px wide at 2×) ran through the same capture and preview code: 12-page text PDF at 1.5 MB with text extractable by `pdftotext`; 11-page screenshot PDF at 4.1 MB; continuous PDF at 5.3 MB. Rendered pages were inspected: the text PDF keeps the desktop layout, and screenshot page breaks fall between lines.
+- `Page.printToPDF` with screen media emulation was confirmed in a regular, non-headless Chrome 158 window with a temporary profile through the DevTools Protocol.
+- `export-pdf.mjs` converted the 1,125 × 16,384 px article capture to 11 Letter pages and, with `--continuous`, to one page; Poppler opened both.
+
+Manual checks: the harness reaches Chrome through a DevTools Protocol shim, not `chrome.debugger`, so load v0.4 unpacked, capture an article, and confirm the preview reports a text PDF and that the download opens as Letter pages with selectable text. The text PDF is Chrome's print rendering: pages with heavy scripting, full-viewport sections, or content in fixed containers can look different from the screenshot; use a screenshot format for those.
 
 ## Completed for v0.3
 

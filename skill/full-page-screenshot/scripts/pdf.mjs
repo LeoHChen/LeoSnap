@@ -30,14 +30,13 @@ function pdfTextHex(value) {
   return hex;
 }
 
+export const LETTER = Object.freeze({width: 612, height: 792, margin: 36});
+
+const number = value => +value.toFixed(4);
+
 // Binary-safe, dependency-free PDF writer. Embeds JPEG bytes without resampling.
-export function jpegToPdf(jpeg, {unitScale = 0.75, title = 'Full Page Capture'} = {}) {
-  const {width, height, components} = jpegSize(jpeg);
-  const requestedScale = Number.isFinite(unitScale) && unitScale > 0 ? unitScale : 0.75;
-  const scale = Math.min(requestedScale, 14000 / width, 14000 / height);
-  const w = +(width * scale).toFixed(4);
-  const h = +(height * scale).toFixed(4);
-  const content = encode(`q\n${w} 0 0 ${h} 0 0 cm\n/Im0 Do\nQ\n`);
+// Each page draws one image; several pages may share the same image object.
+function writePdf(images, pages, title) {
   const parts = [encode('%PDF-1.4\n'), new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a])];
   const offsets = [0];
   let length = parts.reduce((sum, part) => sum + part.length, 0);
@@ -55,14 +54,21 @@ export function jpegToPdf(jpeg, {unitScale = 0.75, title = 'Full Page Capture'} 
     }
     add(encode('\nendobj\n'));
   };
+  const pageId = index => 3 + index;
+  const imageId = index => 3 + pages.length + index;
+  const contentId = index => 3 + pages.length + images.length + index;
+  const infoId = 3 + 2 * pages.length + images.length;
   object(1, '<< /Type /Catalog /Pages 2 0 R >>');
-  object(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-  object(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
-  object(4, `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /${components === 1 ? 'DeviceGray' : 'DeviceRGB'} /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>`, jpeg);
-  object(5, `<< /Length ${content.length} >>`, content);
-  object(6, `<< /Title <${pdfTextHex(String(title))}> /Producer <${pdfTextHex('Full Page Capture')}> >>`);
+  object(2, `<< /Type /Pages /Kids [${pages.map((_, index) => `${pageId(index)} 0 R`).join(' ')}] /Count ${pages.length} >>`);
+  pages.forEach((page, index) => object(pageId(index), `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${page.width} ${page.height}] /Resources << /XObject << /Im0 ${imageId(page.image)} 0 R >> >> /Contents ${contentId(index)} 0 R >>`));
+  images.forEach(({bytes, width, height, components}, index) => object(imageId(index), `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /${components === 1 ? 'DeviceGray' : 'DeviceRGB'} /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>`, bytes));
+  pages.forEach((page, index) => {
+    const content = encode(page.content);
+    object(contentId(index), `<< /Length ${content.length} >>`, content);
+  });
+  object(infoId, `<< /Title <${pdfTextHex(String(title))}> /Producer <${pdfTextHex('Full Page Capture')}> >>`);
   const xref = length;
-  add(encode(`xref\n0 7\n0000000000 65535 f \n${offsets.slice(1).map(n => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`));
+  add(encode(`xref\n0 ${infoId + 1}\n0000000000 65535 f \n${offsets.slice(1).map(n => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${infoId + 1} /Root 1 0 R /Info ${infoId} 0 R >>\nstartxref\n${xref}\n%%EOF\n`));
   const pdf = new Uint8Array(length);
   let cursor = 0;
   for (const part of parts) {
@@ -70,6 +76,72 @@ export function jpegToPdf(jpeg, {unitScale = 0.75, title = 'Full Page Capture'} 
     cursor += part.length;
   }
   return pdf;
+}
+
+// One continuous page sized to the image.
+export function jpegToPdf(jpeg, {unitScale = 0.75, title = 'Full Page Capture'} = {}) {
+  const size = jpegSize(jpeg);
+  const requestedScale = Number.isFinite(unitScale) && unitScale > 0 ? unitScale : 0.75;
+  const scale = Math.min(requestedScale, 14000 / size.width, 14000 / size.height);
+  const w = number(size.width * scale);
+  const h = number(size.height * scale);
+  return writePdf([{bytes: jpeg, ...size}], [{width: w, height: h, image: 0, content: `q\n${w} 0 0 ${h} 0 0 cm\n/Im0 Do\nQ\n`}], title);
+}
+
+// Image rows that fit on one page when the image is scaled to the printable width.
+export function pageRows(imageWidth, page = LETTER) {
+  return Math.max(1, Math.floor(imageWidth * (page.height - 2 * page.margin) / (page.width - 2 * page.margin)));
+}
+
+// Splits `height` image rows into pages of at most `rows`. `adjust(top, end)` may
+// move a break earlier (for example to a blank row) but never past `end`.
+export function planPages(height, rows, adjust) {
+  if (!(height > 0 && rows > 0)) throw new Error('Invalid page dimensions.');
+  const slices = [];
+  for (let top = 0; top < height;) {
+    let end = Math.min(height, top + rows);
+    if (end < height && adjust) {
+      const chosen = Math.floor(adjust(top, end));
+      if (chosen > top + rows / 2 && chosen < end) end = chosen;
+    }
+    slices.push({top, rows: end - top});
+    top = end;
+  }
+  return slices;
+}
+
+// Paginated PDF. Each slice becomes one page showing `rows` image rows starting at
+// `top`, scaled to the printable width. Slices that pass the same JPEG share one
+// embedded image; slices with their own JPEG embed only that page's pixels.
+export function jpegPagesToPdf(slices, {title = 'Full Page Capture', page = LETTER} = {}) {
+  if (!slices?.length) throw new Error('There is nothing to paginate.');
+  const boxWidth = page.width - 2 * page.margin;
+  const boxHeight = page.height - 2 * page.margin;
+  const images = [];
+  const known = new Map();
+  const pages = slices.map(({jpeg, top = 0, rows}) => {
+    if (!known.has(jpeg)) {
+      known.set(jpeg, images.length);
+      images.push({bytes: jpeg, ...jpegSize(jpeg)});
+    }
+    const image = images[known.get(jpeg)];
+    const visible = Math.min(rows ?? image.height, image.height - top);
+    if (!(top >= 0 && visible > 0)) throw new Error('Invalid page slice.');
+    const scale = Math.min(boxWidth / image.width, boxHeight / visible);
+    const w = number(image.width * scale);
+    const h = number(image.height * scale);
+    const x = number((page.width - w) / 2);
+    const shown = number(visible * scale);
+    const clipBottom = number(page.height - page.margin - shown);
+    const imageBottom = number(page.height - page.margin + top * scale - h);
+    return {
+      width: page.width,
+      height: page.height,
+      image: known.get(jpeg),
+      content: `q\n${x} ${clipBottom} ${w} ${shown} re W n\n${w} 0 0 ${h} ${x} ${imageBottom} cm\n/Im0 Do\nQ\n`,
+    };
+  });
+  return writePdf(images, pages, title);
 }
 
 export function safeFilename(title) {

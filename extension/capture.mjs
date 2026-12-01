@@ -61,13 +61,66 @@ const eagerImagesExpression = `(${async function () {
   ]);
 }})()`;
 
-export async function capturePage(api, tabId, {preload = true, hideFixedBottom = true, smartCleanup = false} = {}) {
+// US Letter, in inches, with half-inch margins.
+const PAPER = {width: 8.5, height: 11, margin: 0.5};
+
+// Print scale that keeps the on-screen layout width instead of reflowing the
+// page to the paper's width. Chrome accepts 0.1 to 2.
+export function printScale(cssWidth) {
+  const printable = (PAPER.width - 2 * PAPER.margin) * 96;
+  const scale = printable / cssWidth;
+  return Number.isFinite(scale) && scale > 0 ? +Math.min(2, Math.max(0.1, scale)).toFixed(4) : 1;
+}
+
+// Serialized into Chrome's isolated world. Print repeats fixed-position elements
+// on every sheet; pin them to the document so they appear once, as on screen.
+export function pinFixedElements(key, restore = false) {
+  const previous = globalThis[key];
+  if (restore) {
+    if (!previous) return 0;
+    for (const {element, value, priority, originalStyle, appliedStyle} of previous.reverse()) {
+      if (element.getAttribute('style') === appliedStyle) {
+        if (originalStyle === null) element.removeAttribute('style');
+        else element.setAttribute('style', originalStyle);
+        continue;
+      }
+      // Preserve unrelated inline changes the website made while printing.
+      if (value) element.style.setProperty('position', value, priority);
+      else element.style.removeProperty('position');
+      if (originalStyle === null && !element.getAttribute('style')) element.removeAttribute('style');
+    }
+    delete globalThis[key];
+    return previous.length;
+  }
+  if (previous) return previous.length;
+  const changes = [];
+  // Register state before mutating: even partial failures can be restored.
+  globalThis[key] = changes;
+  const fixed = [...document.querySelectorAll('*')].filter(element => getComputedStyle(element).position === 'fixed');
+  for (const element of fixed) {
+    const change = {
+      element,
+      value: element.style.getPropertyValue('position'),
+      priority: element.style.getPropertyPriority('position'),
+      originalStyle: element.getAttribute('style'),
+    };
+    element.style.setProperty('position', 'absolute', 'important');
+    change.appliedStyle = element.getAttribute('style');
+    changes.push(change);
+  }
+  return changes.length;
+}
+
+export async function capturePage(api, tabId, {preload = true, hideFixedBottom = true, smartCleanup = false, textPdf = false} = {}) {
   const target = {tabId};
   const hideToken = `fpc-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   let attached = false;
   let position;
   let cleanupContext;
   let cleanup;
+  let isolatedContext;
+  let printPrepared = false;
+  let mediaEmulated = false;
   const command = (method, params = {}, timeoutMs = 30000) => withTimeout(
     api.debugger.sendCommand(target, method, params),
     timeoutMs,
@@ -109,13 +162,19 @@ export async function capturePage(api, tabId, {preload = true, hideFixedBottom =
         throw new Error('The page navigated during capture. Try again when it has finished loading.');
       }
     }
+    const isolatedWorld = async () => {
+      if (isolatedContext === undefined) {
+        const {frameTree} = await command('Page.getFrameTree');
+        const {executionContextId} = await command('Page.createIsolatedWorld', {
+          frameId: frameTree.frame.id,
+          worldName: hideToken,
+        });
+        isolatedContext = executionContextId;
+      }
+      return isolatedContext;
+    };
     if (hideFixedBottom || smartCleanup) {
-      const {frameTree} = await command('Page.getFrameTree');
-      const {executionContextId} = await command('Page.createIsolatedWorld', {
-        frameId: frameTree.frame.id,
-        worldName: hideToken,
-      });
-      cleanupContext = executionContextId;
+      cleanupContext = await isolatedWorld();
       const result = await command('Runtime.evaluate', {
         expression: cleanupExpression(hideToken, {hideFixedBottom, smartCleanup}),
         contextId: cleanupContext,
@@ -138,8 +197,45 @@ export async function capturePage(api, tabId, {preload = true, hideFixedBottom =
       clip,
     }, 90000);
     if (!screenshot?.data) throw new Error('Chrome returned an empty screenshot.');
+    // Text PDF: Chrome's print engine lays the page out on Letter sheets with real,
+    // selectable text. It is an extra; a failure here never fails the capture.
+    let pdfData;
+    let pdfError;
+    if (textPdf) {
+      try {
+        const contextId = await isolatedWorld();
+        printPrepared = true;
+        const pinned = await command('Runtime.evaluate', {
+          expression: `(${pinFixedElements})(${JSON.stringify(`${hideToken}-print`)})`,
+          contextId,
+          returnByValue: true,
+          timeout: 5000,
+        });
+        if (pinned.exceptionDetails) throw new Error('The page could not be prepared for printing.');
+        mediaEmulated = true;
+        await command('Emulation.setEmulatedMedia', {media: 'screen'});
+        const printed = await command('Page.printToPDF', {
+          paperWidth: PAPER.width,
+          paperHeight: PAPER.height,
+          marginTop: PAPER.margin,
+          marginBottom: PAPER.margin,
+          marginLeft: PAPER.margin,
+          marginRight: PAPER.margin,
+          scale: printScale(clip.width),
+          printBackground: true,
+          displayHeaderFooter: false,
+          preferCSSPageSize: false,
+        }, 90000);
+        if (!printed?.data) throw new Error('Chrome returned an empty PDF.');
+        pdfData = printed.data;
+      } catch (error) {
+        pdfError = String(error?.message || error).slice(0, 300);
+      }
+    }
     return {
       data: screenshot.data,
+      pdfData,
+      pdfError,
       title: tab.title || 'Full page',
       url: tab.url,
       width: clip.width,
@@ -151,6 +247,14 @@ export async function capturePage(api, tabId, {preload = true, hideFixedBottom =
     };
   } finally {
     if (attached) {
+      if (mediaEmulated) await command('Emulation.setEmulatedMedia', {media: ''}, 3000).catch(() => {});
+      if (printPrepared) {
+        await command('Runtime.evaluate', {
+          expression: `(${pinFixedElements})(${JSON.stringify(`${hideToken}-print`)}, true)`,
+          contextId: isolatedContext,
+          timeout: 2000,
+        }, 3000).catch(() => {});
+      }
       if (cleanupContext !== undefined) {
         await command('Runtime.evaluate', {
           expression: cleanupExpression(hideToken, {}, true),

@@ -1,11 +1,11 @@
 ---
 name: full-page-screenshot
-description: Capture a complete webpage from the user's selected browser tab and save an image, with an optional continuous screenshot PDF. Use for requests to screenshot an entire page, save a long webpage, or export a webpage screenshot to PDF.
+description: Capture a complete webpage from the user's selected browser tab and save an image, with an optional paginated PDF. Use for requests to screenshot an entire page, save a long webpage, or export a webpage screenshot to PDF.
 ---
 
 # Full-page screenshot
 
-Capture the rendered page the user can already access, including its photos, typography, and footer. If the user requests a PDF, default to one continuous image-based PDF page without artificial breaks. Keep the source image as a companion deliverable. Do not substitute a summary or browser print layout unless requested.
+Capture the rendered page the user can already access, including its photos, typography, and footer. If the user requests a PDF, default to US Letter pages (8.5 × 11 in) with real, selectable text, which is also far smaller than an image-only PDF. Use one continuous page only when asked. Keep the source image as a companion deliverable. Do not substitute a summary.
 
 ## Capture
 
@@ -18,17 +18,19 @@ Capture the rendered page the user can already access, including its photos, typ
 
 ## PDF
 
-Use the bundled dependency-free Node helper for JPEG captures:
+Prefer a text PDF. When the session's browser runtime documents a print-to-PDF method (for example `Page.printToPDF` or a `pdf()` call), use it on the same tab after the screenshot with: US Letter paper (8.5 × 11 in), half-inch margins, background graphics on, no header or footer, screen media emulation instead of print styles, and a scale of `720 / page width in CSS pixels` (clamped to the runtime's limits) so the on-screen layout is kept instead of reflowing to the paper width. Restore any media emulation afterwards. The result has selectable text and proper page breaks. It is a second rendering, so compare it with the screenshot and mention material differences.
+
+When the runtime cannot print, or the user wants the exact screenshot, use the bundled dependency-free Node helper for JPEG captures:
 
 ```bash
 node scripts/export-pdf.mjs /absolute/path/capture.jpg /absolute/path/capture.pdf
 ```
 
-Resolve `scripts/` relative to this skill's folder. Node.js 18+ is required. The helper embeds the JPEG without resampling and uses one continuous page. It refuses to overwrite an existing PDF; choose a fresh filename when necessary.
+Resolve `scripts/` relative to this skill's folder. Node.js 18+ is required. The helper embeds the JPEG once without resampling and shows it across US Letter pages with half-inch margins. It cannot read pixels, so breaks fall at fixed intervals and may cross a line of text; say so in the handoff. Pass `--continuous` before the paths for one tall page when the user asks for that. It refuses to overwrite an existing PDF; choose a fresh filename when necessary.
 
-For PNG captures, preserve the original PNG and convert a temporary copy to RGB JPEG with an available local image converter (for example ImageMagick with `-background white -alpha remove -alpha off -colorspace sRGB -quality 96`), then pass that copy to the helper. Do not send screenshots to external conversion services. If local conversion is unavailable, deliver the screenshot and state what prevents the PDF export.
+For PNG captures, preserve the original PNG and convert a temporary copy to RGB JPEG with an available local image converter (for example ImageMagick with `-background white -alpha remove -alpha off -colorspace sRGB -quality 90`), then pass that copy to the helper. Do not send screenshots to external conversion or OCR services. If a local OCR tool such as `ocrmypdf` is already installed, it may be run on the helper's output to add a searchable text layer; do not install one unasked. If local conversion is unavailable, deliver the screenshot and state what prevents the PDF export.
 
-Verify the PDF opens and has one page. When Poppler is available, use `pdfinfo` and render with `pdftoppm`; inspect the rendering for missing regions or blank output. The PDF has image-based text, not searchable text. Extremely tall images use smaller page units to remain within conventional PDF page limits while preserving embedded pixels.
+Verify the PDF opens, has Letter-size pages, and covers the whole capture. When Poppler is available, use `pdfinfo`, check a text PDF with `pdftotext`, and render with `pdftoppm`; inspect the first, a middle, and the last page for missing regions or blank output. State whether the delivered PDF has selectable text or image-based text. With `--continuous`, extremely tall images use smaller page units to remain within conventional PDF page limits while preserving embedded pixels.
 
 ## Handoff
 

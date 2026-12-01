@@ -1,5 +1,6 @@
 import {capturePage} from './capture.mjs';
 import {decodeBase64} from './bytes.mjs';
+import {DEFAULT_SETTINGS, loadSettings} from './settings.mjs';
 import {deleteExpiredCaptures, saveCapture} from './store.mjs';
 
 let busy = false;
@@ -30,14 +31,18 @@ async function run(message) {
   try {
     await chrome.action.setBadgeBackgroundColor({color: '#195747'});
     await chrome.action.setBadgeText({text: '…'});
+    const settings = await loadSettings(chrome).catch(() => DEFAULT_SETTINGS);
     const shot = await capturePage(chrome, message.tabId, {
+      textPdf: settings.pdfFormat === 'text',
       preload: message.preload !== false,
       hideFixedBottom: message.hideFixedBottom !== false,
       smartCleanup: message.smartCleanup === true,
     });
     const bytes = decodeBase64(shot.data);
     delete shot.data;
-    await saveCapture({id, ...shot, blob: new Blob([bytes], {type: 'image/png'})});
+    const pdf = shot.pdfData ? new Blob([decodeBase64(shot.pdfData)], {type: 'application/pdf'}) : undefined;
+    delete shot.pdfData;
+    await saveCapture({id, ...shot, pdf, blob: new Blob([bytes], {type: 'image/png'})});
     await chrome.tabs.create({url: chrome.runtime.getURL(`preview.html?id=${id}`)});
   } catch (error) {
     const message = String(error.message || error).slice(0, 1200);

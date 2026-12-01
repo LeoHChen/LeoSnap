@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DEFAULT_SETTINGS, loadSettings, saveSettings, validateFolder, downloadCapture} from '../extension/settings.mjs';
+import {DEFAULT_SETTINGS, PDF_FORMATS, loadSettings, saveSettings, validateFolder, downloadCapture} from '../extension/settings.mjs';
 
 function apiMock() {
   let stored = {};
@@ -31,7 +31,7 @@ test('fresh installs send both formats to screenshots without a prompt and never
 test('latest saved preferences apply to existing previews, including root and restore defaults', async () => {
   const api = apiMock();
   await saveSettings(api, {folder: 'Work/台湾 screenshots', askWhere: true});
-  assert.deepEqual(await loadSettings(api), {folder: 'Work/台湾 screenshots', askWhere: true});
+  assert.deepEqual(await loadSettings(api), {folder: 'Work/台湾 screenshots', askWhere: true, pdfFormat: 'text'});
   await downloadCapture(api, 'blob:test', shot, 'png');
   assert.ok(api.requests.at(-1).filename.startsWith('Work/台湾 screenshots/'));
   assert.equal(api.requests.at(-1).saveAs, true);
@@ -49,7 +49,7 @@ test('rejects traversal, absolute paths, platform-invalid folders and oversized 
     'C:\\shots', 'a\\b', 'a//b', 'a/', 'a?/b', 'a\u0000b', 'work/CON', 'NUL.txt', 'bad./x', 'a/ b', 'a'.repeat(181), null]) {
     assert.throws(() => validateFolder(folder));
     await assert.rejects(saveSettings(api, {folder, askWhere: true}));
-    assert.deepEqual(await loadSettings(api), {folder: 'good', askWhere: false});
+    assert.deepEqual(await loadSettings(api), {folder: 'good', askWhere: false, pdfFormat: 'text'});
   }
 });
 
@@ -66,4 +66,19 @@ test('storage errors, malformed saved paths, and failed downloads surface errors
   const failing = apiMock();
   failing.downloads.download = async () => { throw new Error('download denied'); };
   await assert.rejects(downloadCapture(failing, 'blob:test', shot, 'pdf'), /download denied/);
+});
+
+test('PDF format defaults to text pages, persists valid choices, and ignores unknown values', async () => {
+  const api = apiMock();
+  assert.equal(DEFAULT_SETTINGS.pdfFormat, 'text');
+  assert.deepEqual(PDF_FORMATS, ['text', 'image', 'continuous']);
+  for (const pdfFormat of PDF_FORMATS) {
+    assert.equal((await saveSettings(api, {folder: 'shots', askWhere: false, pdfFormat})).pdfFormat, pdfFormat);
+    assert.deepEqual(await loadSettings(api), {folder: 'shots', askWhere: false, pdfFormat});
+  }
+  assert.equal((await saveSettings(api, {folder: 'shots', pdfFormat: 'docx'})).pdfFormat, 'text');
+  await api.storage.local.set({downloadSettings: {folder: 'old', askWhere: true}});
+  assert.deepEqual(await loadSettings(api), {folder: 'old', askWhere: true, pdfFormat: 'text'});
+  await api.storage.local.set({downloadSettings: {folder: 'old', pdfFormat: 7}});
+  assert.equal((await loadSettings(api)).pdfFormat, 'text');
 });
