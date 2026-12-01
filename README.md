@@ -4,7 +4,9 @@
 
 LeoSnap (formerly Full Page Capture) is a Chrome extension that captures an entire webpage, not just the part on screen, as a PNG image or a paginated PDF with real text. Everything happens on your device: no account, server, analytics, remote libraries, or build step. The repository also includes a Codex skill for the same job.
 
-Current version: **0.6.0**. See the [changelog](CHANGELOG.md) for what each version added.
+Current version: **0.6.1**. See the [changelog](CHANGELOG.md) for what each version added.
+
+LeoSnap is free and completely open source: all of its code is in this repository, under the [MIT licence](LICENSE). **Feature requests are welcome.** If there is something you would like it to do, or a page that did not capture well, [open an issue](https://github.com/LeoHChen/LeoSnap/issues).
 
 ## Features
 
@@ -52,7 +54,7 @@ This applies to the PNG and every PDF format. The screenshot is cut at that poin
 
 PDFs are paginated to US Letter (8.5 × 11 in) with half-inch margins. When a capture runs to more than one page, each page is numbered at the bottom (“3 / 12”), and every paginated PDF ends with a separate page giving the captured URL as a link and the capture time. Choose the **PDF format** in **Download settings**:
 
-- **Letter pages with selectable text** (default). While the page is captured, Chrome's own print engine lays it out on Letter sheets using the on-screen styles, not the site's print stylesheet. Text stays real text, so it is selectable and searchable, lines are not split across pages, and the file is typically a fraction of the screenshot's size. This is the page's actual text rather than OCR of the screenshot, so there are no recognition errors. The layout is zoomed to fill the sheet (see below). Because it is a second rendering, it can differ from the screenshot: full-viewport sections size to the sheet, and fixed headers are pinned so they appear once instead of on every page.
+- **Letter pages with selectable text** (default). While the page is captured, Chrome's own print engine lays it out on Letter sheets using the on-screen styles, not the site's print stylesheet. Text stays real text, so it is selectable and searchable, lines are not split across pages, and the file is typically a fraction of the screenshot's size. This is the page's actual text rather than OCR of the screenshot, so there are no recognition errors. The layout is zoomed to fill the sheet (see below). Because it is a second rendering, it can differ from the screenshot: full-viewport sections size to the sheet, and fixed headers are pinned where they sit on screen so they appear once instead of on every page.
 - **Letter pages cut from the screenshot**. The exact screenshot pixels, sliced into pages. Each break moves up to a blank row within the last fifth of the page when one exists, so lines of text are not cut in half; inside a tall photo or chart the cut is unavoidable. Text is part of the image.
 - **One continuous screenshot page**. The whole screenshot on a single tall page for scrolling and zooming, without page numbers or a source page.
 
@@ -62,7 +64,7 @@ The text PDF is made during capture, so pick that format before capturing. If Ch
 
 A wide browser window printed as-is gives small text between empty side margins. For the text PDF, the extension measures where the bulk of the page's text and media sits and its most common text size, then lays the page out at a width that fills the sheet, as zooming the page in the browser would: no wider than the content needs, narrow enough that body text prints at about 9.5pt or more, and not so narrow that it exceeds about 13pt.
 
-It reflows the page at that width first and checks the result. If content is pushed off the side because the site does not reflow that far, it zooms back out until everything fits; if only a sliver would spill onto a last sheet, it zooms out slightly to save that sheet. The window is put back afterwards, and the preview reports the layout width used. Sites may switch to their tablet or phone layout at the chosen width. The screenshot formats are not rescaled this way.
+It reflows the page at that width first, waits for the page to settle, and checks the result. If content is pushed off the side because the site does not reflow that far, it zooms back out until everything fits. If text ends up drawn over other text, which happens on sites whose scripts chose a layout for the original window and do not follow the new width, it tries a desktop width of 1,024 px and otherwise prints the layout exactly as in your window. If only a sliver would spill onto a last sheet, it zooms out slightly to save that sheet. The window is put back afterwards, and the preview reports the layout width used. Sites may switch to their tablet or phone layout at the chosen width. The screenshot formats are not rescaled this way.
 
 ## Download settings
 
@@ -123,3 +125,7 @@ The icon's source is `docs/icon.svg`, with a simplified `docs/icon-small.svg` fo
 See `VERIFICATION.md` for what was checked and which live extension checks remain. No extension has been silently installed or submitted to the Chrome Web Store.
 
 Chrome API references: [chrome.debugger](https://developer.chrome.com/docs/extensions/reference/api/debugger), [Page.captureScreenshot](https://chromedevtools.github.io/devtools-protocol/1-3/Page/#method-captureScreenshot), and [Page.printToPDF](https://chromedevtools.github.io/devtools-protocol/1-3/Page/#method-printToPDF).
+
+## Licence
+
+LeoSnap is released under the [MIT licence](LICENSE): you may use, copy, change, and redistribute it, including commercially, as long as the copyright and licence notice stay with it.

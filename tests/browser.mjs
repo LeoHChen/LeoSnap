@@ -12,6 +12,7 @@ import {appendSourcePage, pdfPageCount} from '../extension/pdf.mjs';
 const profile = await mkdtemp(join(tmpdir(), 'full-page-capture-test-'));
 const fixture = await readFile(new URL('./fixtures/cleanup.html', import.meta.url));
 const selectionFixture = await readFile(new URL('./fixtures/selection.html', import.meta.url));
+const layoutFixture = await readFile(new URL('./fixtures/layout.html', import.meta.url));
 const assets = new Map(await Promise.all([
   'options.html', 'options.mjs', 'settings.mjs', 'pdf.mjs', 'style.css',
   'preview.html', 'preview.mjs', 'store.mjs', 'paginate.mjs', 'version.mjs', 'popup.html', 'popup.mjs', 'bytes.mjs',
@@ -24,7 +25,7 @@ const server = createServer((request, response) => {
     return;
   }
   response.setHeader('Content-Type', 'text/html');
-  response.end(path === '/selection' ? selectionFixture : fixture);
+  response.end(path === '/selection' ? selectionFixture : path === '/layout' ? layoutFixture : fixture);
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const url = `http://127.0.0.1:${server.address().port}/`;
@@ -239,6 +240,61 @@ try {
   }
   await evaluate('getSelection().removeAllRanges()');
 
+  // Zooming the layout must not leave text drawn over other text. In the fixture
+  // the rail moves to the end of the article in narrow windows and relies on a
+  // script to make room for it.
+  const layoutPrint = async mode => {
+    await send('Page.navigate', {url: `${url}layout?mode=${mode}`});
+    for (let count = 0; count < 100 && !(await evaluate('document.readyState === "complete" && !!document.querySelector("#p80")')); count++) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    const fixedBox = id => evaluate(`(() => { const rect = document.querySelector(${JSON.stringify(id)}).getBoundingClientRect(); return [rect.left, rect.top, rect.width, rect.height].map(Math.round); })()`);
+    const onScreen = await fixedBox('#badge');
+    const stateBefore = await evaluate(`JSON.stringify([...document.querySelectorAll('*')].map(element => element.getAttribute('style') || null))`);
+    const prints = [];
+    api.debugger.sendCommand = async (target, method, params) => {
+      if (method === 'Page.printToPDF') {
+        prints.push(await evaluate(`(() => {
+          const box = id => document.querySelector(id).getBoundingClientRect();
+          const rail = box('#rail'), last = box('#p80'), badge = box('#badge');
+          return {width: innerWidth, railOverText: rail.top < last.bottom - 1 && rail.bottom > box('#p1').top && rail.left < last.right && rail.right > last.left,
+            badge: [badge.left, badge.top, badge.width, badge.height].map(Math.round), badgePosition: getComputedStyle(document.querySelector('#badge')).position,
+            drawer: getComputedStyle(document.querySelector('#drawer')).display};
+        })()`));
+      }
+      return realCommand(target, method, params);
+    };
+    const result = await capturePage(api, 7, {preload: false, hideFixedBottom: false, textPdf: true});
+    api.debugger.sendCommand = realCommand;
+    assert.equal(result.pdfError, undefined);
+    // Several layouts may be tried; check the one whose print was kept.
+    const duringPrint = prints.find(print => print.width === result.pdfLayoutWidth);
+    assert.ok(duringPrint, `${mode}: printed at the reported layout width`);
+    assert.equal(duringPrint.railOverText, false, `${mode}: the rail is not printed over the article`);
+    // The floating badge sits inside a positioned container; it must stay where it
+    // is on screen in that layout, not jump to the container's bottom, and a
+    // drawer parked off-screen is left out.
+    assert.equal(duringPrint.badgePosition, 'absolute');
+    assert.deepEqual(duringPrint.badge.slice(1), onScreen.slice(1), `${mode}: badge keeps its place on screen`);
+    assert.equal(duringPrint.badge[0], 12);
+    assert.equal(duringPrint.drawer, 'none');
+    // The fixture's own delayed script clears its padding after the window returns to full width,
+    // leaving an empty style attribute behind; that is the page's doing.
+    const stylesNow = () => evaluate(`JSON.stringify([...document.querySelectorAll('*')].map(element => element.getAttribute('style') || null))`);
+    for (let count = 0; count < 40 && await stylesNow() !== stateBefore; count++) await new Promise(resolve => setTimeout(resolve, 50));
+    assert.equal(await stylesNow(), stateBefore, `${mode}: inline styles restored`);
+    assert.deepEqual(await fixedBox('#badge'), onScreen);
+    assert.equal(await evaluate('innerWidth'), 800);
+    return result;
+  };
+  // A script that reacts to the new width after a delay is waited for: zoom kept.
+  const lateLayout = await layoutPrint('late');
+  assert.ok(lateLayout.pdfLayoutWidth < 720, `late script: zoomed layout kept (${lateLayout.pdfLayoutWidth})`);
+  // A page that never follows the new width would overlap: fall back to the window.
+  const staleLayout = await layoutPrint('stale');
+  assert.equal(staleLayout.pdfLayoutWidth, staleLayout.width, 'stale layout: falls back to the window layout');
+  assert.equal(staleLayout.width, 800);
+
   // Exercise the real settings page and preview with storage/downloads stubs.
   // Preferences survive reloads; downloads are recorded, not written to disk.
   await send('Page.enable');
@@ -381,6 +437,7 @@ try {
   console.log(JSON.stringify({passed: true, versionShown: 'popup, preview, settings', baselineHeight: baseline.height, cleanedHeight: cleaned.height,
     cleanup: cleaned.cleanup, originalPixels, cleanPixels, restoredOnSuccessAndFailure: true,
     endAtSelection: 'after and before a selection, whole page without one',
+    layoutChecks: {lateScriptWidth: lateLayout.pdfLayoutWidth, staleLayoutWidth: staleLayout.pdfLayoutWidth},
     textPdf: {pages: textPdfPages, layoutWidth: printed.pdfLayoutWidth, bytes: textPdf.length, screenshotBytes: Buffer.from(printed.data, 'base64').length},
     imagePdf: {pages: pageCount(imagePdf), bytes: imagePdf.length}, continuousPdfBytes: continuousPdf.length,
     settingsUI: 'defaults, persistence, validation, write failure, reset, PDF format passed',

@@ -359,6 +359,46 @@ test('text PDF reflows to the fitted width, zooms back out when content overflow
   assert.equal(result.pdfLayoutWidth, 1081);
 });
 
+test('a reflow that draws text over text is rejected: retry at a desktop width, then keep the window layout', async () => {
+  const wide = () => ({cssContentSize: {width: 1440, height: 9000}});
+  const capture = async measures => {
+    const mock = mockApi(undefined, {measures});
+    const original = mock.api.debugger.sendCommand;
+    mock.api.debugger.sendCommand = async (target, method, args) => method === 'Page.getLayoutMetrics' ? wide() : original(target, method, args);
+    return {result: await capturePage(mock.api, 7, {textPdf: true}), calls: mock.calls};
+  };
+  const base = {viewport: 1440, scrollWidth: 1440, scrollHeight: 9000, covered: 20000, overlap: 10, left: 400, right: 1040, fontSize: 16};
+  const clean = width => ({viewport: width, scrollWidth: width, scrollHeight: 9500, covered: 20000, overlap: 12, left: 32, right: width - 32, fontSize: 16});
+  const broken = width => ({...clean(width), overlap: 900});
+
+  // The fitted width is garbled, the desktop width is fine.
+  let {result, calls} = await capture([base, broken(704), clean(1024)]);
+  assert.equal(result.pdfLayoutWidth, 1024);
+  assert.deepEqual(widthsOf(calls), [704, 1024]);
+  assert.deepEqual(printsOf(calls), [[printScale(1024), true]]);
+
+  // Garbled at every narrower width: print the window layout, with the override cleared first.
+  ({result, calls} = await capture([base, broken(704), broken(1024)]));
+  assert.equal(result.pdfLayoutWidth, 1440);
+  assert.deepEqual(widthsOf(calls), [704, 1024]);
+  const cleared = calls.findIndex(call => call.method === 'Emulation.clearDeviceMetricsOverride');
+  const printed = calls.findIndex(call => call.method === 'Page.printToPDF');
+  const pinnedAgain = calls.findLastIndex(call => call.args?.expression?.endsWith('-print")'));
+  assert.ok(cleared >= 0 && cleared < pinnedAgain && pinnedAgain < printed, 'fixed elements are pinned again in the window layout before printing');
+  assert.deepEqual(printsOf(calls), [[printScale(1440), true]]);
+
+  // A little overlap that was already there, or a small increase, is not a broken layout.
+  ({result, calls} = await capture([{...base, overlap: 300}, {...clean(704), overlap: 400}]));
+  assert.equal(result.pdfLayoutWidth, 704);
+  ({result, calls} = await capture([base, {...clean(704), overlap: 60}]));
+  assert.equal(result.pdfLayoutWidth, 704);
+
+  // Fixed elements are pinned afresh after every change of width.
+  ({result, calls} = await capture([base, clean(704)]));
+  const pins = calls.filter(call => call.args?.expression?.endsWith('-print")')).length;
+  assert.equal(pins, 2, 'once in the window layout and once after the reflow');
+});
+
 test('text PDF drops the page number on a single page and zooms out to absorb a nearly empty last page', async () => {
   // One page: reprinted without the footer.
   let mock = mockApi(undefined, {prints: [{data: pdfBase64(1)}, {data: pdfBase64(1)}]});

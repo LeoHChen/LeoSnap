@@ -94,6 +94,37 @@ export function measureContent() {
     for (let column = first; column <= last; column++) columns[column] += rect.height;
   };
   const visible = element => element.checkVisibility?.({checkOpacity: true, checkVisibilityCSS: true}) !== false;
+  // A coarse map of which block's text occupies each 8px cell of the page, to
+  // notice text drawn on top of other text: the sign of a layout that broke.
+  const rows = Math.min(12000, Math.ceil(scrollHeight / bucket));
+  const cells = new Int32Array(columns.length * rows);
+  const owners = new Map();
+  let covered = 0;
+  let overlap = 0;
+  const ownerOf = element => {
+    let block = element;
+    while (block.parentElement && block !== document.body && /^(inline|contents)$/.test(getComputedStyle(block).display)) block = block.parentElement;
+    if (!owners.has(block)) owners.set(block, owners.size + 1);
+    return owners.get(block);
+  };
+  const occupy = (rect, owner) => {
+    const firstColumn = Math.max(0, Math.floor((rect.left + 2) / bucket));
+    const lastColumn = Math.min(columns.length - 1, Math.floor((rect.right - 3) / bucket));
+    const firstRow = Math.max(0, Math.floor((rect.top + scrollY + 2) / bucket));
+    const lastRow = Math.min(rows - 1, Math.floor((rect.bottom + scrollY - 3) / bucket));
+    for (let row = firstRow; row <= lastRow; row++) {
+      for (let column = firstColumn; column <= lastColumn; column++) {
+        const index = row * columns.length + column;
+        if (cells[index] === 0) {
+          cells[index] = owner;
+          covered++;
+        } else if (cells[index] !== owner && cells[index] !== -1) {
+          cells[index] = -1;
+          overlap++;
+        }
+      }
+    }
+  };
   const sizes = new Map();
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
@@ -103,10 +134,12 @@ export function measureContent() {
     if (length < 2 || !parent || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(parent.tagName) || !visible(parent)) continue;
     seen++;
     range.selectNodeContents(node);
+    const owner = ownerOf(parent);
     let shown = false;
     for (const rect of range.getClientRects()) {
       if (rect.width < 1 || rect.height < 1) continue;
       cover(rect);
+      occupy(rect, owner);
       shown = true;
     }
     if (shown) {
@@ -123,9 +156,9 @@ export function measureContent() {
   const peak = Math.max(...columns);
   let left = columns.findIndex(height => height >= peak * 0.08);
   let right = columns.findLastIndex(height => height >= peak * 0.08);
-  if (!(peak > 0) || left < 0) return {viewport, scrollWidth, scrollHeight};
+  if (!(peak > 0) || left < 0) return {viewport, scrollWidth, scrollHeight, covered, overlap};
   const fontSize = [...sizes].sort((first, second) => second[1] - first[1])[0]?.[0];
-  return {viewport, scrollWidth, scrollHeight, left: left * bucket, right: Math.min(viewport, (right + 1) * bucket), fontSize};
+  return {viewport, scrollWidth, scrollHeight, covered, overlap, left: left * bucket, right: Math.min(viewport, (right + 1) * bucket), fontSize};
 }
 
 // Layout width, in CSS px, to print at. Narrower than the window when the content
@@ -142,41 +175,74 @@ export function fitLayoutWidth(measured) {
   return Math.round(Math.min(viewport, Math.max(narrowest, Math.min(fit, legible))));
 }
 
+// Resolves once the page has stopped changing size after a layout change, so
+// scripts that react to a resize (often after a short delay) have run.
+const SETTLE = `new Promise(resolve => {
+  const start = Date.now();
+  let last = '';
+  let steady = 0;
+  const check = () => {
+    const now = document.documentElement.scrollHeight + 'x' + document.documentElement.scrollWidth;
+    steady = now === last ? steady + 1 : 0;
+    last = now;
+    const waited = Date.now() - start;
+    if ((steady >= 2 && waited >= 600) || waited > 2500) resolve();
+    else setTimeout(check, 150);
+  };
+  setTimeout(check, 150);
+})`;
+
 // Serialized into Chrome's isolated world. Print repeats fixed-position elements
-// on every sheet; pin them to the document so they appear once, as on screen.
+// on every sheet; pin each one to the spot it occupies on screen so it appears
+// once, as in the screenshot. Repeatable: run it again whenever the layout width
+// changes, because where a fixed element sits depends on the window.
 export function pinFixedElements(key, restore = false) {
-  const previous = globalThis[key];
-  if (restore) {
-    if (!previous) return 0;
-    for (const {element, value, priority, originalStyle, appliedStyle} of previous.reverse()) {
-      if (element.getAttribute('style') === appliedStyle) {
-        if (originalStyle === null) element.removeAttribute('style');
-        else element.setAttribute('style', originalStyle);
-        continue;
-      }
-      // Preserve unrelated inline changes the website made while printing.
-      if (value) element.style.setProperty('position', value, priority);
-      else element.style.removeProperty('position');
-      if (originalStyle === null && !element.getAttribute('style')) element.removeAttribute('style');
+  const changes = globalThis[key] || [];
+  // Puts back the inline styles this function changed, newest first.
+  for (const {element, properties, originalStyle, appliedStyle} of changes.reverse()) {
+    if (element.getAttribute('style') === appliedStyle) {
+      if (originalStyle === null) element.removeAttribute('style');
+      else element.setAttribute('style', originalStyle);
+      continue;
     }
-    delete globalThis[key];
-    return previous.length;
+    // Preserve unrelated inline changes the website made while printing.
+    for (const [name, value, priority] of properties) {
+      if (value) element.style.setProperty(name, value, priority);
+      else element.style.removeProperty(name);
+    }
+    if (originalStyle === null && !element.getAttribute('style')) element.removeAttribute('style');
   }
-  if (previous) return previous.length;
-  const changes = [];
+  changes.length = 0;
+  if (restore) {
+    delete globalThis[key];
+    return 0;
+  }
   // Register state before mutating: even partial failures can be restored.
   globalThis[key] = changes;
-  const fixed = [...document.querySelectorAll('*')].filter(element => getComputedStyle(element).position === 'fixed');
-  for (const element of fixed) {
-    const change = {
+  const fixed = [...document.querySelectorAll('*')]
+    .filter(element => getComputedStyle(element).position === 'fixed')
+    .map(element => ({element, rect: element.getBoundingClientRect()}));
+  for (const {element, rect} of fixed) {
+    const entries = rect.width && rect.height && (rect.bottom <= 0 || rect.right <= 0 || rect.top >= innerHeight || rect.left >= innerWidth)
+      // Parked outside the window (a closed drawer, a toast waiting to slide in).
+      ? [['display', 'none']]
+      // Absolute positioning is measured from the nearest positioned ancestor, not
+      // the window, so place the element explicitly instead of keeping its offsets.
+      : [['position', 'absolute'], ['top', '0px'], ['left', '0px'], ['right', 'auto'], ['bottom', 'auto'], ['margin', '0'],
+        ['box-sizing', 'border-box'], ['width', `${rect.width}px`], ['height', `${rect.height}px`]];
+    const record = {
       element,
-      value: element.style.getPropertyValue('position'),
-      priority: element.style.getPropertyPriority('position'),
+      properties: [...entries, ['top'], ['left']].map(([name]) => [name, element.style.getPropertyValue(name), element.style.getPropertyPriority(name)]),
       originalStyle: element.getAttribute('style'),
     };
-    element.style.setProperty('position', 'absolute', 'important');
-    change.appliedStyle = element.getAttribute('style');
-    changes.push(change);
+    for (const [name, value] of entries) element.style.setProperty(name, value, 'important');
+    if (entries.length > 1) {
+      const origin = element.getBoundingClientRect();
+      element.style.setProperty('top', `${rect.top - origin.top}px`, 'important');
+      element.style.setProperty('left', `${rect.left - origin.left}px`, 'important');
+    }
+    record.appliedStyle = element.getAttribute('style');
+    changes.push(record);
   }
   return changes.length;
 }
@@ -292,77 +358,86 @@ export async function capturePage(api, tabId, {preload = true, hideFixedBottom =
     if (textPdf) {
       try {
         const contextId = await isolatedWorld();
-        // The print cannot be clipped like the screenshot, so drop what is laid
-        // out below the selection. Repeated whenever the layout width changes,
-        // because what ends up below depends on the layout.
-        const endAtSelected = async () => {
-          if (!ended) return;
-          const hidden = await command('Runtime.evaluate', {
-            expression: selectionExpression(`${hideToken}-end`, 'hide'),
-            contextId,
-            returnByValue: true,
-            timeout: 5000,
-          });
-          if (hidden.exceptionDetails) throw new Error('The page could not be shortened to the selected text.');
+        const run = async (expression, failure) => {
+          const result = await command('Runtime.evaluate', {expression, contextId, returnByValue: true, timeout: 5000});
+          if (result.exceptionDetails) throw new Error(failure);
+          return result.result?.value;
         };
-        await endAtSelected();
-        const measure = async () => (await command('Runtime.evaluate', {
-          expression: `(${measureContent})()`,
-          contextId,
-          returnByValue: true,
-          timeout: 5000,
-        })).result?.value;
-        const fitted = fitLayoutWidth(await measure().catch(() => undefined));
-        printPrepared = true;
-        const pinned = await command('Runtime.evaluate', {
-          expression: `(${pinFixedElements})(${JSON.stringify(`${hideToken}-print`)})`,
-          contextId,
-          returnByValue: true,
-          timeout: 5000,
-        });
-        if (pinned.exceptionDetails) throw new Error('The page could not be prepared for printing.');
+        // Both steps depend on the layout, so they are redone whenever its width
+        // changes: fixed elements are pinned where they sit on screen (print would
+        // repeat them on every sheet), and what is laid out below the selected
+        // text is dropped (the print cannot be clipped like the screenshot).
+        const prepare = async () => {
+          printPrepared = true;
+          await run(`(${pinFixedElements})(${JSON.stringify(`${hideToken}-print`)})`, 'The page could not be prepared for printing.');
+          if (ended) await run(selectionExpression(`${hideToken}-end`, 'hide'), 'The page could not be shortened to the selected text.');
+        };
+        const measure = () => run(`(${measureContent})()`, 'The page could not be measured.');
+        await prepare();
+        const base = await measure().catch(() => undefined);
+        const fitted = fitLayoutWidth(base);
         pdfLayoutWidth = clip.width;
         let layoutHeight = clip.height;
+        const settle = () => command('Runtime.evaluate', {expression: SETTLE, awaitPromise: true, timeout: 4000}, 6000);
         const reflow = async width => {
           widthEmulated = true;
           await command('Emulation.setDeviceMetricsOverride', {width, height: 0, deviceScaleFactor: 0, mobile: false});
-          await command('Runtime.evaluate', {expression: 'new Promise(resolve => setTimeout(resolve, 300))', awaitPromise: true, timeout: 3000});
-          await endAtSelected();
+          await settle();
+          await prepare();
           const state = await measure() || {};
           layoutHeight = Number(state.scrollHeight) || layoutHeight;
           return state;
+        };
+        const overflows = (state, width) => Number(state.scrollWidth) > width + 4;
+        // Text drawn over other text that did not overlap in the window means the
+        // page did not survive the reflow, typically because its scripts chose a
+        // layout for the original window and did not follow the new width.
+        const garbled = state => state.overlap > (base?.overlap || 0) * 1.5 + 60 && state.overlap > (state.covered || 0) * 0.005;
+        const windowLayout = async () => {
+          pdfLayoutWidth = clip.width;
+          layoutHeight = clip.height;
+          if (!widthEmulated) return;
+          await command('Emulation.clearDeviceMetricsOverride');
+          await settle();
+          await prepare();
         };
         if (fitted && fitted < clip.width) {
           // Zoom in: reflow the page at the fitted width, as the print will, and
           // look again. Content pushed off the side means the page does not reflow
           // that far, so zoom back out until it fits; a column that still leaves
-          // the sheet mostly empty gets one tighter attempt.
-          const overflows = (state, width) => Number(state.scrollWidth) > width + 4;
+          // the sheet mostly empty gets one tighter attempt. A layout that comes
+          // out garbled is retried at a desktop width, then left as in the window.
+          const candidates = [fitted];
+          if (fitted < 960 && clip.width > 1100) candidates.push(1024);
+          let chosen;
           try {
-            const state = await reflow(fitted);
-            pdfLayoutWidth = fitted;
-            if (overflows(state, fitted)) {
-              pdfLayoutWidth = Math.min(clip.width, Math.ceil(state.scrollWidth));
-              if (pdfLayoutWidth < clip.width) await reflow(pdfLayoutWidth);
-              else {
-                await command('Emulation.clearDeviceMetricsOverride');
-                layoutHeight = clip.height;
+            for (const width of candidates) {
+              const state = await reflow(width);
+              if (garbled(state)) continue;
+              if (overflows(state, width)) {
+                const needed = Math.min(clip.width, Math.ceil(state.scrollWidth));
+                if (needed >= clip.width) break;
+                if (garbled(await reflow(needed))) continue;
+                chosen = needed;
+                break;
               }
-            } else {
-              const tighter = fitLayoutWidth(state);
-              if (tighter && tighter < fitted * 0.8) {
-                if (overflows(await reflow(tighter), tighter)) await reflow(fitted);
-                else pdfLayoutWidth = tighter;
+              chosen = width;
+              const tighter = width === fitted ? fitLayoutWidth(state) : undefined;
+              if (tighter && tighter < width * 0.8) {
+                const narrow = await reflow(tighter);
+                if (overflows(narrow, tighter) || garbled(narrow)) await reflow(width);
+                else chosen = tighter;
               }
+              break;
             }
+            if (chosen) pdfLayoutWidth = chosen;
+            else await windowLayout();
           } catch {
+            await windowLayout().catch(() => {});
             pdfLayoutWidth = clip.width;
             layoutHeight = clip.height;
-            await command('Emulation.clearDeviceMetricsOverride').catch(() => {});
           }
         }
-        // Once more in the layout that is about to be printed, whichever path led here.
-        if (widthEmulated) await endAtSelected();
         mediaEmulated = true;
         await command('Emulation.setEmulatedMedia', {media: 'screen'});
         const print = (width, numbered) => command('Page.printToPDF', {
@@ -392,7 +467,7 @@ export async function capturePage(api, tabId, {preload = true, hideFixedBottom =
         if (pdfPages > 1 && spill > 0 && spill <= 0.2) {
           const wider = Math.ceil(pdfLayoutWidth * Math.min(1.1, sheets / (pdfPages - 1) * 1.01));
           try {
-            await reflow(wider);
+            if (garbled(await reflow(wider))) throw new Error('The wider layout is not usable.');
             const retry = await print(wider, pdfPages > 2);
             const pages = retry?.data ? pageCount(retry.data) : undefined;
             if (pages < pdfPages) {

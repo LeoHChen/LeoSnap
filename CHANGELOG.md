@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.6.1 — 2026-12-01
+
+- Fix text PDFs in which blocks of the page were printed on top of the article. After zooming the layout to fill the sheet, the capture now checks whether text is drawn over other text that did not overlap in the window; if so it retries at a desktop width of 1,024 px and otherwise prints the window's own layout.
+- Wait for the page to stop changing size after the layout width changes, so scripts that react to a resize after a short delay have run before printing.
+- Pin fixed-position elements at the spot they occupy on screen. Previously an element inside a positioned container could jump to that container's edge. Elements parked outside the window, such as closed drawers, are left out of the PDF.
+- Say plainly that LeoSnap is free and open source, and invite feature requests: in the store description, the README, the settings page, and the preview.
+- Add the MIT licence (`LICENSE`), so the code may be reused and adapted, not only read.
+
 ## v0.6 — 2026-12-01
 
 - Rename the extension to **LeoSnap** (formerly Full Page Capture). The store name is “LeoSnap: Full Page Screenshot & PDF”. Saved captures and preferences carry over, and release archives are now named `leosnap-vX.Y.zip`.

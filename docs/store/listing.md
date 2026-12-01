@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-Text to paste into the Developer Dashboard's **Store listing** tab. The name and the short description come from `extension/manifest.json` and cannot be edited in the dashboard.
+Text to paste into the Developer Dashboard's **Store listing** tab. Run `python3 docs/store/make-sheet.py` to turn this file and `privacy-practices.md` into a paste sheet with a Copy button per field (`dist/store-submission-sheet.html`). The name and the short description come from `extension/manifest.json` and cannot be edited in the dashboard.
 
 ## Name (from the manifest)
 
@@ -8,11 +8,19 @@ LeoSnap: Full Page Screenshot & PDF
 
 ## Short description (from the manifest, 132 characters maximum)
 
-Capture a whole webpage locally. Preview and download a PNG or a paginated, text-based PDF.
+Capture a whole webpage as a PNG or a PDF with real text. Runs on your device. Free and open source.
 
 ## Detailed description
 
 LeoSnap captures an entire webpage, from the top to the very bottom, not just the part you can see. Save it as a sharp PNG image or as a PDF with real text. Everything happens on your own device.
+
+FREE AND COMPLETELY OPEN SOURCE
+
+LeoSnap is free, with no ads, no paid tier, and no tracking. All of its code is public under the MIT licence, so anyone can read exactly what it does, and reuse or adapt it:
+https://github.com/LeoHChen/LeoSnap
+
+Missing something? Feature requests are very welcome. Tell me what you would like it to do, or report a page that did not capture well:
+https://github.com/LeoHChen/LeoSnap/issues
 
 WHAT YOU GET
 
@@ -54,7 +62,9 @@ GOOD TO KNOW
 • The text PDF is a fresh print-style layout of the page, so it can look a little different from the screenshot. Choose "Letter pages cut from the screenshot" in Download settings when you need an exact copy.
 • Close DevTools on the tab before capturing.
 
-LeoSnap is open source: https://github.com/LeoHChen/LeoSnap
+IDEAS AND PROBLEMS
+
+LeoSnap is shaped by the people who use it. Request a feature or report a problem at https://github.com/LeoHChen/LeoSnap/issues. The full source code is at https://github.com/LeoHChen/LeoSnap.
 
 ## Category
 

@@ -2,6 +2,13 @@
 
 Checked on November 30, 2026.
 
+## Completed for v0.6.1
+
+- A reported PDF of a cn.wsj.com article had the site's “popular articles” block printed over the last part of the article. The live page could not be loaded for testing (the site shows a verification challenge to automated browsers), so the cause was reasoned from the PDF and an older capture of the same site: at the zoomed width the block is moved to the end of the article without room being made for it. The fix was verified on a fixture that does the same thing, not on the site itself.
+- A third browser fixture moves a rail to the end of the article in narrow windows and relies on a script to reserve room. With a script that reacts 400 ms after a resize, the zoomed layout (658 px) is kept and nothing overlaps. With no script, the overlap is detected (268 overlapping cells against 0 in the window) and the print falls back to the 800 px window layout. In both cases a fixed badge inside a positioned container keeps its on-screen place while printing, an off-screen drawer is left out, and inline styles, fixed positions, and window width are restored.
+- Wikipedia, MDN, and a fixed-width essay were captured again: overlap counts stay at or below their window values, and the chosen widths (922, 922, 600 px) are unchanged.
+- 34 Node tests and the full Chrome integration test pass.
+
 ## Completed for v0.6
 
 - The Chrome integration test has a second fixture whose containers keep their height when content is removed: a minimum height on the page shell and body, a column with its own minimum height stretched beside the article, and a block sized by script with absolutely positioned children. Before the fix, ending a capture at its “Comments” heading printed 6 pages; it now prints 1, ending before or after the heading as chosen, with the kept text present and the text below absent. Inline styles, document height, window width, and the selection are identical before and after.

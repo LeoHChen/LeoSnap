@@ -52,4 +52,4 @@ This link works only after `PRIVACY.md` is committed and pushed.
 
 ## Notes for the reviewer (optional "additional information" field)
 
-LeoSnap is open source at https://github.com/LeoHChen/LeoSnap. To test: open any article page, click the extension, and click "Capture full page". Chrome shows its debugging banner for a few seconds, then a preview tab opens with PNG and PDF download buttons. The debugger is attached only for that capture. No account or sign-in is needed.
+LeoSnap is open source (MIT licence) at https://github.com/LeoHChen/LeoSnap. To test: open any article page, click the extension, and click "Capture full page". Chrome shows its debugging banner for a few seconds, then a preview tab opens with PNG and PDF download buttons. The debugger is attached only for that capture. No account or sign-in is needed.
