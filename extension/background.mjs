@@ -1,6 +1,7 @@
 import {capturePage} from './capture.mjs';
 import {decodeBase64} from './bytes.mjs';
 import {DEFAULT_SETTINGS, loadSettings} from './settings.mjs';
+import {appendSourcePage} from './pdf.mjs';
 import {deleteExpiredCaptures, saveCapture} from './store.mjs';
 
 let busy = false;
@@ -37,10 +38,18 @@ async function run(message) {
       preload: message.preload !== false,
       hideFixedBottom: message.hideFixedBottom !== false,
       smartCleanup: message.smartCleanup === true,
+      endAtSelection: ['after', 'before'].includes(message.endAtSelection) ? message.endAtSelection : undefined,
     });
     const bytes = decodeBase64(shot.data);
     delete shot.data;
-    const pdf = shot.pdfData ? new Blob([decodeBase64(shot.pdfData)], {type: 'application/pdf'}) : undefined;
+    let pdf;
+    if (shot.pdfData) {
+      let printed = decodeBase64(shot.pdfData);
+      // Close with a page naming the captured URL; keep Chrome's PDF as is if
+      // its structure is not the expected one.
+      try { printed = appendSourcePage(printed, {url: shot.url, created: shot.created}); } catch {}
+      pdf = new Blob([printed], {type: 'application/pdf'});
+    }
     delete shot.pdfData;
     await saveCapture({id, ...shot, pdf, blob: new Blob([bytes], {type: 'image/png'})});
     await chrome.tabs.create({url: chrome.runtime.getURL(`preview.html?id=${id}`)});

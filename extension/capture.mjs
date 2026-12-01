@@ -1,12 +1,16 @@
+import {decodeBase64} from './bytes.mjs';
 import {cleanupExpression} from './cleanup.mjs';
+import {pdfPageCount} from './pdf.mjs';
+import {selectionExpression} from './selection.mjs';
 
 const MAX_DEVICE_DIMENSION = 16384;
 
-export function captureBounds(metrics, dpr = 1) {
+// `endY` ends the capture early, at a CSS pixel offset from the top of the page.
+export function captureBounds(metrics, dpr = 1, endY) {
   const size = metrics.cssContentSize;
   if (!size) throw new Error('Chrome did not return the page dimensions.');
   const width = Math.ceil(size.width);
-  const height = Math.ceil(size.height);
+  const height = Math.ceil(endY > 0 ? Math.min(size.height, endY) : size.height);
   if (!(width > 0 && height > 0) || !Number.isFinite(width * height)) {
     throw new Error('Invalid page dimensions.');
   }
@@ -64,12 +68,78 @@ const eagerImagesExpression = `(${async function () {
 // US Letter, in inches, with half-inch margins.
 const PAPER = {width: 8.5, height: 11, margin: 0.5};
 
-// Print scale that keeps the on-screen layout width instead of reflowing the
-// page to the paper's width. Chrome accepts 0.1 to 2.
+const PRINTABLE = (PAPER.width - 2 * PAPER.margin) * 96; // CSS px across the sheet at scale 1
+const PAGE_NUMBER_FOOTER = '<div style="width:100%;text-align:center;font:8px Helvetica,Arial,sans-serif;color:#666"><span class="pageNumber"></span> / <span class="totalPages"></span></div>';
+
+// Print scale that lays the page out `cssWidth` CSS px wide across the sheet.
+// Chrome accepts 0.1 to 2.
 export function printScale(cssWidth) {
-  const printable = (PAPER.width - 2 * PAPER.margin) * 96;
-  const scale = printable / cssWidth;
+  const scale = PRINTABLE / cssWidth;
   return Number.isFinite(scale) && scale > 0 ? +Math.min(2, Math.max(0.1, scale)).toFixed(4) : 1;
+}
+
+// Serialized into Chrome's isolated world. Reports where the bulk of the page's
+// text and media sits horizontally and the most common text size, so the print
+// can be zoomed to the content instead of the window.
+export function measureContent() {
+  const viewport = document.documentElement.clientWidth;
+  if (!(viewport > 0) || !document.body) return null;
+  const scrollWidth = document.documentElement.scrollWidth;
+  const scrollHeight = document.documentElement.scrollHeight;
+  const bucket = 8;
+  const columns = new Float64Array(Math.ceil(viewport / bucket));
+  const cover = rect => {
+    const first = Math.max(0, Math.floor(rect.left / bucket));
+    const last = Math.min(columns.length - 1, Math.floor((rect.right - 1) / bucket));
+    for (let column = first; column <= last; column++) columns[column] += rect.height;
+  };
+  const visible = element => element.checkVisibility?.({checkOpacity: true, checkVisibilityCSS: true}) !== false;
+  const sizes = new Map();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let node, seen = 0; (node = walker.nextNode()) && seen < 20000;) {
+    const length = node.nodeValue.trim().length;
+    const parent = node.parentElement;
+    if (length < 2 || !parent || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(parent.tagName) || !visible(parent)) continue;
+    seen++;
+    range.selectNodeContents(node);
+    let shown = false;
+    for (const rect of range.getClientRects()) {
+      if (rect.width < 1 || rect.height < 1) continue;
+      cover(rect);
+      shown = true;
+    }
+    if (shown) {
+      const size = Math.round(parseFloat(getComputedStyle(parent).fontSize) * 2) / 2;
+      if (size > 0) sizes.set(size, (sizes.get(size) || 0) + length);
+    }
+  }
+  for (const element of document.querySelectorAll('img, picture, video, canvas, svg, iframe, table')) {
+    const rect = element.getBoundingClientRect();
+    if (rect.width >= 48 && rect.height >= 48 && visible(element)) cover(rect);
+  }
+  // Keep columns holding a meaningful share of the content; a logo or a few
+  // navigation links at the window's edges do not count.
+  const peak = Math.max(...columns);
+  let left = columns.findIndex(height => height >= peak * 0.08);
+  let right = columns.findLastIndex(height => height >= peak * 0.08);
+  if (!(peak > 0) || left < 0) return {viewport, scrollWidth, scrollHeight};
+  const fontSize = [...sizes].sort((first, second) => second[1] - first[1])[0]?.[0];
+  return {viewport, scrollWidth, scrollHeight, left: left * bucket, right: Math.min(viewport, (right + 1) * bucket), fontSize};
+}
+
+// Layout width, in CSS px, to print at. Narrower than the window when the content
+// is a column with empty space beside it or the text would come out too small, so
+// pages look full and readable: the same reflow as zooming in on the page. Never
+// wider than the window, and never so narrow that body text prints oversized.
+export function fitLayoutWidth(measured) {
+  const viewport = Number(measured?.viewport);
+  if (!(viewport > 0)) return undefined;
+  const fontSize = measured.fontSize > 0 ? measured.fontSize : 16;
+  const fit = measured.right > measured.left ? measured.right - measured.left + 64 : viewport;
+  const legible = PRINTABLE * fontSize / 12.5; // body text of at least about 9.5pt on paper
+  const narrowest = Math.max(480, PRINTABLE * fontSize / 17.5); // and at most about 13pt
+  return Math.round(Math.min(viewport, Math.max(narrowest, Math.min(fit, legible))));
 }
 
 // Serialized into Chrome's isolated world. Print repeats fixed-position elements
@@ -111,7 +181,7 @@ export function pinFixedElements(key, restore = false) {
   return changes.length;
 }
 
-export async function capturePage(api, tabId, {preload = true, hideFixedBottom = true, smartCleanup = false, textPdf = false} = {}) {
+export async function capturePage(api, tabId, {preload = true, hideFixedBottom = true, smartCleanup = false, textPdf = false, endAtSelection} = {}) {
   const target = {tabId};
   const hideToken = `fpc-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   let attached = false;
@@ -121,6 +191,8 @@ export async function capturePage(api, tabId, {preload = true, hideFixedBottom =
   let isolatedContext;
   let printPrepared = false;
   let mediaEmulated = false;
+  let widthEmulated = false;
+  let selectionRead = false;
   const command = (method, params = {}, timeoutMs = 30000) => withTimeout(
     api.debugger.sendCommand(target, method, params),
     timeoutMs,
@@ -184,12 +256,26 @@ export async function capturePage(api, tabId, {preload = true, hideFixedBottom =
       if (result.exceptionDetails) throw new Error('Page cleanup was interrupted. Try again with cleanup disabled.');
       cleanup = result.result?.value;
     }
+    // End at the reader's selected text, measured after cleanup has settled the layout.
+    let ended;
+    if (endAtSelection === 'after' || endAtSelection === 'before') {
+      const contextId = await isolatedWorld();
+      selectionRead = true;
+      const found = await command('Runtime.evaluate', {
+        expression: selectionExpression(`${hideToken}-end`, 'find', endAtSelection),
+        contextId,
+        returnByValue: true,
+        timeout: 5000,
+      });
+      if (found.exceptionDetails) throw new Error('The selected text could not be located. Clear the selection and try again.');
+      if (found.result?.value?.y > 0) ended = found.result.value;
+    }
     const ratio = await command('Runtime.evaluate', {
       expression: 'devicePixelRatio',
       returnByValue: true,
     });
     const dpr = Number(ratio.result?.value) || 1;
-    const clip = captureBounds(await command('Page.getLayoutMetrics'), dpr);
+    const clip = captureBounds(await command('Page.getLayoutMetrics'), dpr, ended?.y);
     const screenshot = await command('Page.captureScreenshot', {
       format: 'png',
       fromSurface: true,
@@ -201,9 +287,28 @@ export async function capturePage(api, tabId, {preload = true, hideFixedBottom =
     // selectable text. It is an extra; a failure here never fails the capture.
     let pdfData;
     let pdfError;
+    let pdfLayoutWidth;
+    let pdfPages;
     if (textPdf) {
       try {
         const contextId = await isolatedWorld();
+        if (ended) {
+          // The print cannot be clipped like the screenshot, so drop what lies below.
+          const hidden = await command('Runtime.evaluate', {
+            expression: selectionExpression(`${hideToken}-end`, 'hide'),
+            contextId,
+            returnByValue: true,
+            timeout: 5000,
+          });
+          if (hidden.exceptionDetails) throw new Error('The page could not be shortened to the selected text.');
+        }
+        const measure = async () => (await command('Runtime.evaluate', {
+          expression: `(${measureContent})()`,
+          contextId,
+          returnByValue: true,
+          timeout: 5000,
+        })).result?.value;
+        const fitted = fitLayoutWidth(await measure().catch(() => undefined));
         printPrepared = true;
         const pinned = await command('Runtime.evaluate', {
           expression: `(${pinFixedElements})(${JSON.stringify(`${hideToken}-print`)})`,
@@ -212,21 +317,90 @@ export async function capturePage(api, tabId, {preload = true, hideFixedBottom =
           timeout: 5000,
         });
         if (pinned.exceptionDetails) throw new Error('The page could not be prepared for printing.');
+        pdfLayoutWidth = clip.width;
+        let layoutHeight = clip.height;
+        const reflow = async width => {
+          widthEmulated = true;
+          await command('Emulation.setDeviceMetricsOverride', {width, height: 0, deviceScaleFactor: 0, mobile: false});
+          await command('Runtime.evaluate', {expression: 'new Promise(resolve => setTimeout(resolve, 300))', awaitPromise: true, timeout: 3000});
+          const state = await measure() || {};
+          layoutHeight = Number(state.scrollHeight) || layoutHeight;
+          return state;
+        };
+        if (fitted && fitted < clip.width) {
+          // Zoom in: reflow the page at the fitted width, as the print will, and
+          // look again. Content pushed off the side means the page does not reflow
+          // that far, so zoom back out until it fits; a column that still leaves
+          // the sheet mostly empty gets one tighter attempt.
+          const overflows = (state, width) => Number(state.scrollWidth) > width + 4;
+          try {
+            const state = await reflow(fitted);
+            pdfLayoutWidth = fitted;
+            if (overflows(state, fitted)) {
+              pdfLayoutWidth = Math.min(clip.width, Math.ceil(state.scrollWidth));
+              if (pdfLayoutWidth < clip.width) await reflow(pdfLayoutWidth);
+              else {
+                await command('Emulation.clearDeviceMetricsOverride');
+                layoutHeight = clip.height;
+              }
+            } else {
+              const tighter = fitLayoutWidth(state);
+              if (tighter && tighter < fitted * 0.8) {
+                if (overflows(await reflow(tighter), tighter)) await reflow(fitted);
+                else pdfLayoutWidth = tighter;
+              }
+            }
+          } catch {
+            pdfLayoutWidth = clip.width;
+            layoutHeight = clip.height;
+            await command('Emulation.clearDeviceMetricsOverride').catch(() => {});
+          }
+        }
         mediaEmulated = true;
         await command('Emulation.setEmulatedMedia', {media: 'screen'});
-        const printed = await command('Page.printToPDF', {
+        const print = (width, numbered) => command('Page.printToPDF', {
           paperWidth: PAPER.width,
           paperHeight: PAPER.height,
           marginTop: PAPER.margin,
           marginBottom: PAPER.margin,
           marginLeft: PAPER.margin,
           marginRight: PAPER.margin,
-          scale: printScale(clip.width),
+          scale: printScale(width),
           printBackground: true,
-          displayHeaderFooter: false,
+          displayHeaderFooter: numbered,
+          ...(numbered ? {headerTemplate: '<span></span>', footerTemplate: PAGE_NUMBER_FOOTER} : {}),
           preferCSSPageSize: false,
         }, 90000);
+        const pageCount = data => {
+          try { return pdfPageCount(decodeBase64(data)); } catch { return undefined; }
+        };
+        let numbered = true;
+        let printed = await print(pdfLayoutWidth, numbered);
         if (!printed?.data) throw new Error('Chrome returned an empty PDF.');
+        pdfPages = pageCount(printed.data);
+        // Zoom out: when only a sliver spills onto the last sheet, lay the page out
+        // slightly wider and keep that version if it saves the sheet.
+        const sheets = layoutHeight / (pdfLayoutWidth * (PAPER.height - 2 * PAPER.margin) / (PAPER.width - 2 * PAPER.margin));
+        const spill = sheets - (pdfPages - 1);
+        if (pdfPages > 1 && spill > 0 && spill <= 0.2) {
+          const wider = Math.ceil(pdfLayoutWidth * Math.min(1.1, sheets / (pdfPages - 1) * 1.01));
+          try {
+            await reflow(wider);
+            const retry = await print(wider, pdfPages > 2);
+            const pages = retry?.data ? pageCount(retry.data) : undefined;
+            if (pages < pdfPages) {
+              printed = retry;
+              numbered = pdfPages > 2;
+              pdfPages = pages;
+              pdfLayoutWidth = wider;
+            }
+          } catch {}
+        }
+        if (pdfPages === 1 && numbered) {
+          // A single page needs no page number.
+          const plain = await print(pdfLayoutWidth, false).catch(() => undefined);
+          if (plain?.data && pageCount(plain.data) === 1) printed = plain;
+        }
         pdfData = printed.data;
       } catch (error) {
         pdfError = String(error?.message || error).slice(0, 300);
@@ -236,6 +410,9 @@ export async function capturePage(api, tabId, {preload = true, hideFixedBottom =
       data: screenshot.data,
       pdfData,
       pdfError,
+      pdfPages: pdfData ? pdfPages : undefined,
+      pdfLayoutWidth: pdfData ? pdfLayoutWidth : undefined,
+      endedAtSelection: ended ? {mode: endAtSelection, text: String(ended.text || '')} : undefined,
       title: tab.title || 'Full page',
       url: tab.url,
       width: clip.width,
@@ -248,9 +425,17 @@ export async function capturePage(api, tabId, {preload = true, hideFixedBottom =
   } finally {
     if (attached) {
       if (mediaEmulated) await command('Emulation.setEmulatedMedia', {media: ''}, 3000).catch(() => {});
+      if (widthEmulated) await command('Emulation.clearDeviceMetricsOverride', {}, 3000).catch(() => {});
       if (printPrepared) {
         await command('Runtime.evaluate', {
           expression: `(${pinFixedElements})(${JSON.stringify(`${hideToken}-print`)}, true)`,
+          contextId: isolatedContext,
+          timeout: 2000,
+        }, 3000).catch(() => {});
+      }
+      if (selectionRead) {
+        await command('Runtime.evaluate', {
+          expression: selectionExpression(`${hideToken}-end`, 'restore'),
           contextId: isolatedContext,
           timeout: 2000,
         }, 3000).catch(() => {});

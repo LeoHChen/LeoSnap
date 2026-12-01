@@ -14,6 +14,7 @@ button.addEventListener('click', async () => {
       preload: document.querySelector('#preload').checked,
       hideFixedBottom: document.querySelector('#hide-fixed').checked,
       smartCleanup: document.querySelector('#smart-cleanup').checked,
+      endAtSelection: document.querySelector('#end-at-selection').value,
     });
     if (!result?.ok) throw new Error(result?.error || 'Could not start capture.');
     window.close();

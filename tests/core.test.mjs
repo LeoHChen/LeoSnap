@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {decodeBase64} from '../extension/bytes.mjs';
-import {captureFilename, jpegPagesToPdf, jpegToPdf, jpegSize, pageRows, planPages, safeFilename} from '../extension/pdf.mjs';
-import {captureBounds, capturePage, printScale} from '../extension/capture.mjs';
+import {appendSourcePage, captureFilename, jpegPagesToPdf, jpegToPdf, jpegSize, pageRows, pdfPageCount, planPages, safeFilename} from '../extension/pdf.mjs';
+import {captureBounds, capturePage, fitLayoutWidth, printScale} from '../extension/capture.mjs';
 import {findBreakRow} from '../extension/paginate.mjs';
 
 function fixtureJpeg(width, height) {
@@ -47,6 +47,55 @@ test('paginated PDF uses Letter pages that share one embedded image', () => {
   assert.match(text, /36 36 540 720 re W n\n540 0 0 2000 36 -1244 cm/);
   assert.match(text, /36 36 540 720 re W n\n540 0 0 2000 36 -524 cm/);
   assert.match(text, /36 196 540 560 re W n\n540 0 0 2000 36 196 cm/);
+  // Pages are numbered in the bottom margin, centred on the sheet.
+  for (const label of ['1 / 3', '2 / 3', '3 / 3']) assert.ok(text.includes(`/F1 8 Tf\n0.4 g\n298.216 15 Td\n(${label}) Tj`), label);
+  assert.equal(text.match(/\/BaseFont \/Helvetica/g).length, 1);
+  assert.equal(pdfPageCount(pdf), 3);
+});
+test('a single page is not numbered; a source page names the URL as a link without being numbered', () => {
+  const jpeg = fixtureJpeg(1080, 1000);
+  const single = Buffer.from(jpegPagesToPdf([{jpeg}])).toString('latin1');
+  assert.ok(!single.includes('/Font') && !single.includes(' Tj'));
+  const created = new Date(2026, 10, 30, 9, 5).getTime();
+  const url = 'https://example.org/a (b)\\c?q=台湾&x=' + 'y'.repeat(100);
+  const pdf = jpegPagesToPdf([{jpeg}, {jpeg}], {source: {url, created}});
+  const text = checkXref(pdf);
+  assert.equal(pdfPageCount(pdf), 3);
+  assert.ok(text.includes('(1 / 2) Tj') && text.includes('(2 / 2) Tj') && !text.includes('/ 3) Tj'));
+  assert.ok(text.includes('(Captured from) Tj'));
+  assert.ok(text.includes('(Captured 2026-11-30 09:05 with Full Page Capture) Tj'));
+  // Courier lines of at most 78 characters, with PDF-special and non-ASCII characters made safe.
+  const encoded = 'https://example.org/a%20\\(b\\)\\\\c?q=%E5%8F%B0%E6%B9%BE&x=' + 'y'.repeat(100);
+  assert.ok(text.includes(`/URI (${encoded})`));
+  const lines = [...text.matchAll(/^\((.*)\) Tj\nT\*$/gm)].map(match => match[1]);
+  assert.equal(lines.join(''), encoded);
+  assert.ok(lines.length === 2 && lines.every(line => line.replace(/\\(.)/g, '$1').length <= 78));
+  assert.match(text, /\/Annots \[<< \/Type \/Annot \/Subtype \/Link \/Rect \[70 644 542 674\]/);
+  const undated = Buffer.from(jpegPagesToPdf([{jpeg}], {source: {url: 'https://example.org/'}})).toString('latin1');
+  assert.ok(undated.includes('(Captured with Full Page Capture) Tj') && !undated.includes(' / '));
+});
+test('a source page is appended to an existing PDF as an incremental update', () => {
+  const jpeg = fixtureJpeg(1080, 1000);
+  const original = jpegPagesToPdf([{jpeg}, {jpeg}, {jpeg}], {title: 'Printed'});
+  const updated = appendSourcePage(original, {url: 'https://example.org/story', created: Date.now()});
+  assert.deepEqual(updated.slice(0, original.length), original, 'original bytes are untouched');
+  assert.equal(pdfPageCount(updated), 4);
+  const text = Buffer.from(updated).toString('latin1');
+  const added = text.slice(original.length);
+  // Every entry of the new cross-reference section points at its object.
+  const xref = Number(added.match(/startxref\n(\d+)\n%%EOF\n$/)[1]);
+  const entries = [...text.slice(xref).matchAll(/^(\d+) 1\n(\d{10}) 00000 n $/gm)];
+  assert.equal(entries.length, 7);
+  for (const [, id, offset] of entries) assert.ok(text.slice(Number(offset)).startsWith(`${id} 0 obj\n`), `object ${id}`);
+  const originalXref = Number(Buffer.from(original).toString('latin1').match(/startxref\n(\d+)/)[1]);
+  assert.ok(added.includes(`/Prev ${originalXref} >>`) && added.includes('/Root 1 0 R'));
+  assert.match(added, /1 0 obj\n<< \/Type \/Catalog \/Pages (\d+) 0 R >>/);
+  assert.match(added, /2 0 obj\n<< \/Parent \d+ 0 R  ?\/Type \/Pages \/Kids \[3 0 R 4 0 R 5 0 R\] \/Count 3 >>/);
+  assert.match(added, /\/Type \/Pages \/Kids \[2 0 R \d+ 0 R\] \/Count 4 >>/);
+  assert.ok(added.includes('/URI (https://example.org/story)'));
+  assert.equal(pdfPageCount(appendSourcePage(updated, {url: 'https://example.org/again'})), 5);
+  assert.throws(() => appendSourcePage(new Uint8Array([37, 80, 68, 70, 45]), {url: 'https://example.org/'}), /Unsupported PDF/);
+  assert.throws(() => pdfPageCount(new Uint8Array(0)), /Unsupported PDF/);
 });
 test('per-page images are embedded separately and short or narrow pages stay inside the margins', () => {
   const first = fixtureJpeg(1080, 1440), last = fixtureJpeg(1080, 300), tall = fixtureJpeg(100, 1000);
@@ -111,6 +160,10 @@ test('rejects malformed images and invalid or oversized bounds', () => {
   assert.throws(() => captureBounds({cssContentSize: {width: 0, height: 20}}), /Invalid/);
   assert.throws(() => captureBounds({}), /dimensions/);
   assert.equal(captureBounds({cssContentSize: {width: 1440, height: 8373}}, 2).scale, 16384 / 16746);
+  // An early end shortens the capture, even on a page otherwise too tall, but never extends it.
+  assert.equal(captureBounds({cssContentSize: {width: 1000, height: 90000}}, 1, 2500.2).height, 2501);
+  assert.equal(captureBounds({cssContentSize: {width: 1000, height: 900}}, 1, 2500).height, 900);
+  assert.equal(captureBounds({cssContentSize: {width: 1000, height: 900}}, 1, undefined).height, 900);
 });
 test('safe filenames preserve Chinese and strip path separators', () => {
   assert.equal(safeFilename('../台湾/庙宇:截图?'), '-台湾-庙宇-截图-');
@@ -123,7 +176,7 @@ test('safe filenames preserve Chinese and strip path separators', () => {
 test('base64 decoding returns the original bytes', () => {
   assert.deepEqual(decodeBase64('AAEC/f7/'), new Uint8Array([0, 1, 2, 253, 254, 255]));
 });
-function mockApi(failAt) {
+function mockApi(failAt, {measures = [], prints = [], selection} = {}) {
   const calls = [];
   const api = {
     tabs: {
@@ -142,7 +195,10 @@ function mockApi(failAt) {
         if (method === 'Page.createIsolatedWorld') return {executionContextId: 17};
         if (method === 'Page.getLayoutMetrics') return {cssContentSize: {width: 1081, height: 7732}};
         if (method === 'Page.captureScreenshot') return {data: 'aGVsbG8='};
-        if (method === 'Page.printToPDF') return {data: 'JVBERi0='};
+        if (method === 'Runtime.evaluate' && args.expression.endsWith('"find", "after")')) return {result: {value: selection}};
+        if (method === 'Runtime.evaluate' && args.expression.endsWith('"find", "before")')) return {result: {value: selection}};
+        if (method === 'Runtime.evaluate' && args.expression.includes('createTreeWalker')) return {result: {value: measures.shift()}};
+        if (method === 'Page.printToPDF') return prints.length ? prints.shift() : {data: 'JVBERi0='};
         return {};
       }
     }
@@ -216,14 +272,158 @@ test('text PDF prints Letter pages with screen styles after the screenshot, then
   assert.ok(shot >= 0 && shot < pin && pin < screen && screen < print && print < reset && reset < unpin);
   assert.deepEqual(calls[print].args, {
     paperWidth: 8.5, paperHeight: 11, marginTop: 0.5, marginBottom: 0.5, marginLeft: 0.5, marginRight: 0.5,
-    scale: printScale(1081), printBackground: true, displayHeaderFooter: false, preferCSSPageSize: false,
+    scale: printScale(1081), printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
+    footerTemplate: calls[print].args.footerTemplate, preferCSSPageSize: false,
   });
+  assert.match(calls[print].args.footerTemplate, /class="pageNumber"><\/span> \/ <span class="totalPages">/);
+  assert.equal(result.pdfLayoutWidth, 1081);
+  assert.ok(!calls.some(call => call.method === 'Emulation.setDeviceMetricsOverride'), 'no reflow without a measurement');
   assert.match(calls.at(-2).args.expression, /left:12,top:450/);
   assert.equal(calls.at(-1), 'detach');
   const plain = mockApi();
   const untouched = await capturePage(plain.api, 7);
   assert.equal(untouched.pdfData, undefined);
   assert.ok(!plain.calls.some(call => call.method === 'Page.printToPDF' || call.method === 'Emulation.setEmulatedMedia'));
+});
+
+test('layout width follows the content: zoom in on columns and small text, within readable limits', () => {
+  assert.equal(fitLayoutWidth(undefined), undefined);
+  assert.equal(fitLayoutWidth({viewport: 0}), undefined);
+  // A 680px column centred in a wide window: just the column plus breathing room.
+  assert.equal(fitLayoutWidth({viewport: 1440, left: 380, right: 1060, fontSize: 16}), 744);
+  // Content across the whole window: narrow until 16px text prints at about 9.5pt.
+  assert.equal(fitLayoutWidth({viewport: 1440, left: 16, right: 1424, fontSize: 16}), 922);
+  assert.equal(fitLayoutWidth({viewport: 1440, left: 16, right: 1424, fontSize: 14}), 806);
+  // A very narrow column is not blown up past about 13pt text.
+  assert.equal(fitLayoutWidth({viewport: 1440, left: 500, right: 800, fontSize: 16}), 658);
+  assert.equal(fitLayoutWidth({viewport: 1440, left: 0, right: 200, fontSize: 9}), 480);
+  // Never wider than the window, and unmeasured content keeps the window width when it is narrow.
+  assert.equal(fitLayoutWidth({viewport: 600, left: 0, right: 600, fontSize: 16}), 600);
+  assert.equal(fitLayoutWidth({viewport: 900}), 900);
+});
+
+const pdfBase64 = pages => Buffer.from(jpegPagesToPdf(Array(pages).fill({jpeg: fixtureJpeg(1080, 1000)}))).toString('base64');
+const widthsOf = calls => calls.filter(call => call.method === 'Emulation.setDeviceMetricsOverride').map(call => call.args.width);
+const printsOf = calls => calls.filter(call => call.method === 'Page.printToPDF').map(call => [call.args.scale, call.args.displayHeaderFooter]);
+
+test('text PDF reflows to the fitted width, zooms back out when content overflows, and restores the window', async () => {
+  // Column centred in a 1081px window; the page reflows cleanly at the fitted width.
+  let mock = mockApi(undefined, {measures: [
+    {viewport: 1081, scrollWidth: 1081, scrollHeight: 7732, left: 200, right: 881, fontSize: 16},
+    {viewport: 745, scrollWidth: 745, scrollHeight: 9000, left: 32, right: 713, fontSize: 16},
+  ]});
+  let result = await capturePage(mock.api, 7, {textPdf: true});
+  assert.equal(result.pdfLayoutWidth, 745);
+  assert.deepEqual(widthsOf(mock.calls), [745]);
+  assert.deepEqual(printsOf(mock.calls), [[printScale(745), true]]);
+  const clear = mock.calls.findIndex(call => call.method === 'Emulation.clearDeviceMetricsOverride');
+  assert.ok(clear > mock.calls.findIndex(call => call.method === 'Page.printToPDF'), 'window width restored after printing');
+  assert.equal(mock.calls.at(-1), 'detach');
+
+  // A fixed 960px layout cannot reflow to 745: zoom out to what it needs.
+  mock = mockApi(undefined, {measures: [
+    {viewport: 1081, scrollWidth: 1081, scrollHeight: 7732, left: 200, right: 881, fontSize: 16},
+    {viewport: 745, scrollWidth: 960, scrollHeight: 7732, left: 0, right: 745, fontSize: 16},
+    {viewport: 960, scrollWidth: 960, scrollHeight: 7732, left: 140, right: 821, fontSize: 16},
+  ]});
+  result = await capturePage(mock.api, 7, {textPdf: true});
+  assert.equal(result.pdfLayoutWidth, 960);
+  assert.deepEqual(widthsOf(mock.calls), [745, 960]);
+  assert.deepEqual(printsOf(mock.calls), [[printScale(960), true]]);
+
+  // Content needing more than the window keeps the window layout.
+  mock = mockApi(undefined, {measures: [
+    {viewport: 1081, scrollWidth: 1081, scrollHeight: 7732, left: 200, right: 881, fontSize: 16},
+    {viewport: 745, scrollWidth: 1300, scrollHeight: 7732, left: 0, right: 745, fontSize: 16},
+  ]});
+  result = await capturePage(mock.api, 7, {textPdf: true});
+  assert.equal(result.pdfLayoutWidth, 1081);
+  assert.deepEqual(printsOf(mock.calls), [[printScale(1081), true]]);
+
+  // After reflowing, the content turns out to be a narrow column: one tighter attempt.
+  mock = mockApi(undefined, {measures: [
+    {viewport: 1081, scrollWidth: 1081, scrollHeight: 7732, left: 10, right: 1070, fontSize: 16},
+    {viewport: 922, scrollWidth: 922, scrollHeight: 8000, left: 200, right: 700, fontSize: 16},
+    {viewport: 658, scrollWidth: 658, scrollHeight: 9000, left: 30, right: 630, fontSize: 16},
+  ]});
+  result = await capturePage(mock.api, 7, {textPdf: true});
+  assert.equal(result.pdfLayoutWidth, 658);
+  assert.deepEqual(widthsOf(mock.calls), [922, 658]);
+
+  // A failed reflow falls back to the window width instead of failing the PDF.
+  mock = mockApi('Emulation.setDeviceMetricsOverride', {measures: [
+    {viewport: 1081, scrollWidth: 1081, scrollHeight: 7732, left: 200, right: 881, fontSize: 16},
+  ]});
+  result = await capturePage(mock.api, 7, {textPdf: true});
+  assert.equal(result.pdfError, undefined);
+  assert.equal(result.pdfLayoutWidth, 1081);
+});
+
+test('text PDF drops the page number on a single page and zooms out to absorb a nearly empty last page', async () => {
+  // One page: reprinted without the footer.
+  let mock = mockApi(undefined, {prints: [{data: pdfBase64(1)}, {data: pdfBase64(1)}]});
+  let result = await capturePage(mock.api, 7, {textPdf: true});
+  assert.equal(result.pdfPages, 1);
+  assert.deepEqual(printsOf(mock.calls), [[printScale(1081), true], [printScale(1081), false]]);
+
+  // 1081px wide sheets hold 1441.3px; 1500px of content spills 4% onto page 2.
+  const short = () => ({cssContentSize: {width: 1081, height: 1500}});
+  mock = mockApi(undefined, {prints: [{data: pdfBase64(2)}, {data: pdfBase64(1)}]});
+  let original = mock.api.debugger.sendCommand;
+  mock.api.debugger.sendCommand = async (target, method, args) => method === 'Page.getLayoutMetrics' ? short() : original(target, method, args);
+  result = await capturePage(mock.api, 7, {textPdf: true});
+  assert.equal(result.pdfPages, 1);
+  assert.equal(result.pdfLayoutWidth, 1137);
+  assert.deepEqual(widthsOf(mock.calls), [1137]);
+  assert.deepEqual(printsOf(mock.calls), [[printScale(1081), true], [printScale(1137), false]]);
+  assert.equal(result.pdfData, pdfBase64(1));
+
+  // The wider attempt did not save a page: keep the first print.
+  mock = mockApi(undefined, {prints: [{data: pdfBase64(2)}, {data: pdfBase64(2)}]});
+  original = mock.api.debugger.sendCommand;
+  mock.api.debugger.sendCommand = async (target, method, args) => method === 'Page.getLayoutMetrics' ? short() : original(target, method, args);
+  result = await capturePage(mock.api, 7, {textPdf: true});
+  assert.equal(result.pdfPages, 2);
+  assert.equal(result.pdfLayoutWidth, 1081);
+  assert.equal(printsOf(mock.calls).length, 2);
+
+  // A last page that is properly used is left alone.
+  mock = mockApi(undefined, {prints: [{data: pdfBase64(6)}]});
+  result = await capturePage(mock.api, 7, {textPdf: true});
+  assert.equal(result.pdfPages, 6);
+  assert.equal(printsOf(mock.calls).length, 1);
+});
+
+test('capture ends at the selected text, shortens the text PDF to match, and restores the selection', async () => {
+  for (const mode of ['after', 'before']) {
+    const {api, calls} = mockApi(undefined, {selection: {y: 2408, text: 'Comments'}});
+    const result = await capturePage(api, 7, {endAtSelection: mode, textPdf: true, hideFixedBottom: false});
+    assert.equal(result.height, 2408);
+    assert.deepEqual(result.endedAtSelection, {mode, text: 'Comments'});
+    const index = predicate => calls.findIndex(call => typeof call === 'object' && predicate(call));
+    const find = index(call => call.args?.contextId === 17 && call.args.expression.endsWith(`"find", "${mode}")`));
+    const shot = index(call => call.method === 'Page.captureScreenshot');
+    const hide = index(call => call.args?.contextId === 17 && call.args.expression.endsWith('"hide", undefined)'));
+    const print = index(call => call.method === 'Page.printToPDF');
+    const restore = index(call => call.args?.contextId === 17 && call.args.expression.endsWith('"restore", undefined)'));
+    assert.ok(find >= 0 && find < shot && shot < hide && hide < print && print < restore);
+    assert.equal(calls[shot].args.clip.height, 2408);
+    assert.match(calls.at(-2).args.expression, /left:12,top:450/);
+    assert.equal(calls.at(-1), 'detach');
+  }
+  // Nothing selected, or the option turned off: the whole page, and the page is not touched.
+  let mock = mockApi(undefined, {selection: null});
+  let result = await capturePage(mock.api, 7, {endAtSelection: 'after', hideFixedBottom: false});
+  assert.equal(result.height, 7732);
+  assert.equal(result.endedAtSelection, undefined);
+  mock = mockApi(undefined, {selection: {y: 2408, text: 'Comments'}});
+  result = await capturePage(mock.api, 7, {endAtSelection: 'off', hideFixedBottom: false});
+  assert.equal(result.height, 7732);
+  assert.ok(!mock.calls.some(call => call.args?.expression?.includes('selectionEnd')));
+  // A failed screenshot still gives the selection back.
+  mock = mockApi('Page.captureScreenshot', {selection: {y: 2408, text: 'Comments'}});
+  await assert.rejects(capturePage(mock.api, 7, {endAtSelection: 'after'}), /capture failure/);
+  assert.ok(mock.calls.some(call => call.args?.expression?.endsWith('"restore", undefined)')));
 });
 
 test('a failed text PDF keeps the screenshot, reports why, and still restores the page', async () => {

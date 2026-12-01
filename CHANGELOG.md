@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.5 — 2026-11-30
+
+- Number the pages of paginated PDFs when a capture runs to more than one page.
+- End every paginated PDF with a separate page giving the captured URL, as a link, and the capture time.
+- Fill the sheet in text PDFs: measure where the page's content sits and its text size, reflow the page at a width that fits, zoom back out when content would be pushed off the side, and zoom out slightly when only a sliver would spill onto a last page.
+- End a capture at selected text: select a heading or passage before capturing and the PNG and PDFs stop after it, or before it, as chosen in the popup. The selection is restored afterwards.
+- The skill's converter numbers pages and accepts `--url` for the source page.
+
 ## v0.4.1 — 2026-11-30
 
 - Show the installed extension version beside the name in the popup, the preview, and Download settings.

@@ -38,6 +38,10 @@ async function initialize() {
   const sizes = ` · PNG ${megabytes(shot.blob.size)}${shot.pdf ? `, text PDF ${megabytes(shot.pdf.size)}` : ''}`;
   $('#meta').textContent = `${dimensions} · ${output}${reduced}${sizes} · ${new Date(shot.created).toLocaleString()}`;
   $('#status').textContent = 'Your capture is ready.';
+  if (shot.endedAtSelection) {
+    const {mode, text} = shot.endedAtSelection;
+    $('#status').textContent += ` Ended ${mode === 'before' ? 'before' : 'after'} your selected text${text ? ` “${text}”` : ''}.`;
+  }
   if (shot.cleanup) {
     const {ads = 0, floating = 0, footers = 0} = shot.cleanup;
     $('#status').textContent += ` Cleanup: ${ads} ad containers, ${floating} floating items, ${footers} site footers removed. Missing content? Recapture with cleanup off.`;
@@ -114,7 +118,8 @@ async function pagedImagePdf(image) {
     ctx.drawImage(image, 0, top, width, visible, 0, 0, canvas.width, canvas.height);
     slices.push({jpeg: await jpegFromCanvas(canvas, 0.9)});
   }
-  return {pdf: jpegPagesToPdf(slices, {title: shot.title}), pages: slices.length, reduced: scale < 1};
+  const source = {url: shot.url, created: shot.created};
+  return {pdf: jpegPagesToPdf(slices, {title: shot.title, source}), pages: slices.length, reduced: scale < 1};
 }
 
 $('#pdf').onclick = async () => {
@@ -127,14 +132,17 @@ $('#pdf').onclick = async () => {
     const format = pdfFormat === 'text' && !shot.pdf ? 'image' : pdfFormat;
     if (!pdfBlobs[format]) {
       if (format === 'text') {
-        pdfBlobs.text = {blob: shot.pdf, note: 'Letter pages with selectable text'};
+        const pages = shot.pdfPages > 1 ? `${shot.pdfPages.toLocaleString()} numbered Letter pages` : 'Letter pages';
+        const zoom = shot.pdfLayoutWidth && shot.pdfLayoutWidth !== shot.width
+          ? `, laid out ${Math.round(shot.pdfLayoutWidth).toLocaleString()} px wide to fill the page` : '';
+        pdfBlobs.text = {blob: shot.pdf, note: `${pages} with selectable text${zoom}, plus a source page`};
       } else {
         const image = $('#image');
         const built = format === 'continuous' ? await continuousPdf(image) : await pagedImagePdf(image);
         pdfBlobs[format] = {
           blob: new Blob([built.pdf], {type: 'application/pdf'}),
           note: format === 'continuous' ? 'one continuous screenshot page'
-            : `${built.pages.toLocaleString()} Letter ${built.pages === 1 ? 'page' : 'pages'} of screenshot`,
+            : `${built.pages.toLocaleString()} ${built.pages === 1 ? 'Letter page' : 'numbered Letter pages'} of screenshot, plus a source page`,
         };
         if (built.reduced && !reductionNoted) {
           reductionNoted = true;

@@ -4,7 +4,7 @@ A focused Chrome extension and Codex skill for capturing an entire webpage, with
 
 ## Download
 
-Download `full-page-capture-v0.4.zip` from the [v0.4 release](https://github.com/LeoHChen/full-page-capture/releases/tag/v0.4), unzip it, then load the resulting folder in Chrome as described below.
+Download `full-page-capture-v0.5.zip` from the [v0.5 release](https://github.com/LeoHChen/full-page-capture/releases/tag/v0.5), unzip it, then load the resulting folder in Chrome as described below.
 
 ## Install the Chrome extension
 
@@ -18,13 +18,17 @@ The installed version is shown beside the name in the popup, the preview, and Do
 
 Open an ordinary webpage, click the extension, and choose **Capture full page**. A preview opens when capture finishes. Download **PNG** or **PDF**.
 
-PDFs are paginated to US Letter (8.5 × 11 in) with half-inch margins. Choose the **PDF format** in **Download settings**:
+PDFs are paginated to US Letter (8.5 × 11 in) with half-inch margins. When a capture runs to more than one page, each page is numbered at the bottom (“3 / 12”), and every paginated PDF ends with a separate page giving the captured URL as a link and the capture time. Choose the **PDF format** in **Download settings**:
 
-- **Letter pages with selectable text** (default). While the page is captured, Chrome's own print engine lays it out on Letter sheets using the on-screen styles and layout width, not the site's print stylesheet. Text stays real text, so it is selectable and searchable, lines are not split across pages, and the file is typically a fraction of the screenshot's size. This is the page's actual text rather than OCR of the screenshot, so there are no recognition errors. Because it is a second rendering, it can differ slightly from the screenshot: full-viewport sections size to the sheet, and fixed headers are pinned so they appear once instead of on every page.
+- **Letter pages with selectable text** (default). While the page is captured, Chrome's own print engine lays it out on Letter sheets using the on-screen styles, not the site's print stylesheet. Text stays real text, so it is selectable and searchable, lines are not split across pages, and the file is typically a fraction of the screenshot's size. This is the page's actual text rather than OCR of the screenshot, so there are no recognition errors. The layout is zoomed to fill the sheet (see below). Because it is a second rendering, it can differ from the screenshot: full-viewport sections size to the sheet, and fixed headers are pinned so they appear once instead of on every page.
 - **Letter pages cut from the screenshot**. The exact screenshot pixels, sliced into pages. Each break moves up to a blank row within the last fifth of the page when one exists, so lines of text are not cut in half; inside a tall photo or chart the cut is unavoidable. Text is part of the image.
-- **One continuous screenshot page**. The whole screenshot on a single tall page for scrolling and zooming.
+- **One continuous screenshot page**. The whole screenshot on a single tall page for scrolling and zooming, without page numbers or a source page.
 
 The text PDF is made during capture, so pick that format before capturing. If Chrome cannot print a page, or the format was changed afterwards, the preview falls back to Letter pages cut from the screenshot and says so.
+
+**Filling the page.** A wide browser window printed as-is gives small text between empty side margins. For the text PDF, the extension measures where the bulk of the page's text and media sits and its most common text size, then lays the page out at a width that fills the sheet, as zooming the page in the browser would: no wider than the content needs, narrow enough that body text prints at about 9.5pt or more, and not so narrow that it exceeds about 13pt. It reflows the page at that width first and checks the result. If content is pushed off the side because the site does not reflow that far, it zooms back out until everything fits; if only a sliver would spill onto a last sheet, it zooms out slightly to save that sheet. The window is put back afterwards, and the preview reports the layout width used. Sites may switch to their tablet or phone layout at the chosen width. The screenshot formats are not rescaled this way.
+
+**Ending the capture early.** Select a heading or some text on the page before capturing, and the capture ends there instead of at the bottom of the page. The popup's **If text is selected on the page** choice decides whether the capture ends after the selection (default), ends before it, or ignores it. This applies to the PNG and every PDF format: the screenshot is cut at that point, and the text PDF leaves out everything laid out below it. The highlight itself is not captured, and your selection is restored afterwards. Selections inside frames or form fields are not seen, and with nothing selected the whole page is captured.
 
 PNG and PDF downloads default to `screenshots` inside Chrome's Downloads directory—normally `~/Downloads/screenshots`—without a save dialog. Existing filenames are automatically made unique instead of overwritten.
 
@@ -69,7 +73,7 @@ The skill uses the browser tools available in that Codex session; the Chrome ext
 node skill/full-page-screenshot/scripts/export-pdf.mjs capture.jpg capture.pdf
 ```
 
-This writes US Letter pages. Add `--continuous` before the paths for one tall page. The converter cannot read pixels, so its page breaks fall at fixed intervals; the skill prefers the browser's own print-to-PDF when the session offers it.
+This writes numbered US Letter pages. Add `--url https://example.org/page` to finish with a page naming the captured URL, or `--continuous` for one tall page. The converter cannot read pixels, so its page breaks fall at fixed intervals; the skill prefers the browser's own print-to-PDF when the session offers it.
 
 ## Development and validation
 
@@ -83,7 +87,7 @@ To build the same unpacked extension archive used by releases:
 
 ```sh
 mkdir -p dist
-(cd extension && zip -r ../dist/full-page-capture-v0.4.zip . -x '*.DS_Store')
+(cd extension && zip -r ../dist/full-page-capture-v0.5.zip . -x '*.DS_Store')
 ```
 
 The Chrome integration test uses a temporary profile and a local fixture. With Node 22+ and Chrome installed, run `npm run test:browser`. Set `CHROME_PATH` if Chrome is not at its standard macOS path. This test exercises actual page cleanup and screenshot pixels through a DevTools Protocol shim; it does not install the extension.

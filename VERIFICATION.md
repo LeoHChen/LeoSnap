@@ -2,6 +2,16 @@
 
 Checked on November 30, 2026.
 
+## Completed for v0.5
+
+- 33 Node tests pass. New ones cover page-number placement, the source page (line wrapping, escaping, link annotation, capture time), appending it to an existing PDF as an incremental update with valid cross-reference entries, reading the page count, the layout-width rules, the reflow, zoom-out, and nearly-empty-last-page paths, capture bounds with an early end, and the order and restoration of selection handling.
+- `npm run test:browser` prints the fixture with numbered footers while the page is reflowed to the fitted width (658 px in an 800 px window), confirms the window width is back afterwards, appends the source page to Chrome's own PDF and reads the page count back, and checks the screenshot-page PDF for numbers, the link, and one image per page.
+- The same test selects the article footer and captures with the end after and before it: the screenshot height matches the block's edge, content below is absent while printing, the highlight is cleared for the screenshot, and the selection and exact inline styles are restored. With nothing selected the whole page is captured.
+- Live pages in a 1,440 px window at 2× were run through the same code and the PDFs rendered and inspected: Wikipedia and MDN articles laid out at 922 px, a fixed-width essay at 600 px after the overflow check, and a short page brought from two sheets to one. Poppler and macOS PDFKit both open the PDFs with the appended source page, extract its text, and report its link.
+- On Wikipedia, selecting the “Technical details” heading ended the PNG and the text PDF immediately before it, or immediately after it, according to the popup choice.
+
+Manual checks: as before, the harness reaches Chrome through a DevTools Protocol shim, not `chrome.debugger`. Load v0.5 unpacked, select a heading on an article, capture, and confirm the capture ends there, pages are numbered, the last page links to the URL, and the tab returns to its normal width. The fit is heuristic: sites that switch layout by script, or whose main content is a wide table or dashboard, may come out smaller or reflowed differently than expected; the screenshot formats are unaffected.
+
 ## Completed for v0.4
 
 - 27 Node tests pass. New ones cover multi-page PDF structure and cross-reference offsets, Letter page boxes, shared and per-page images, page planning without lost rows, blank-row break detection, the print command order and parameters, restoration after print failures, and the PDF format setting.

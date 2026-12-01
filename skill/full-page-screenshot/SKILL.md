@@ -5,7 +5,7 @@ description: Capture a complete webpage from the user's selected browser tab and
 
 # Full-page screenshot
 
-Capture the rendered page the user can already access, including its photos, typography, and footer. If the user requests a PDF, default to US Letter pages (8.5 × 11 in) with real, selectable text, which is also far smaller than an image-only PDF. Use one continuous page only when asked. Keep the source image as a companion deliverable. Do not substitute a summary.
+Capture the rendered page the user can already access, including its photos, typography, and footer. If the user requests a PDF, default to numbered US Letter pages (8.5 × 11 in) with real, selectable text, which is also far smaller than an image-only PDF, and name the source URL on a closing page. When the user has selected text on the page and asks to stop there, end the capture at that selection. Use one continuous page only when asked. Keep the source image as a companion deliverable. Do not substitute a summary.
 
 ## Capture
 
@@ -18,15 +18,15 @@ Capture the rendered page the user can already access, including its photos, typ
 
 ## PDF
 
-Prefer a text PDF. When the session's browser runtime documents a print-to-PDF method (for example `Page.printToPDF` or a `pdf()` call), use it on the same tab after the screenshot with: US Letter paper (8.5 × 11 in), half-inch margins, background graphics on, no header or footer, screen media emulation instead of print styles, and a scale of `720 / page width in CSS pixels` (clamped to the runtime's limits) so the on-screen layout is kept instead of reflowing to the paper width. Restore any media emulation afterwards. The result has selectable text and proper page breaks. It is a second rendering, so compare it with the screenshot and mention material differences.
+Prefer a text PDF. When the session's browser runtime documents a print-to-PDF method (for example `Page.printToPDF` or a `pdf()` call), use it on the same tab after the screenshot with: US Letter paper (8.5 × 11 in), half-inch margins, background graphics on, no header or footer, screen media emulation instead of print styles, and a scale of `720 / layout width in CSS pixels` (clamped to the runtime's limits). Choose the layout width so the sheet looks full: no wider than the page's main content plus a small margin, and narrow enough that body text prints at roughly 9.5pt or more (about `720 × body font size in px / 12.5`), but never so narrow that content is cut off at the side; when unsure, use the window width. Show page numbers in the footer when there is more than one page (for example a footer template with `pageNumber` and `totalPages`). Restore any media or viewport emulation afterwards. The result has selectable text and proper page breaks. It is a second rendering, so compare it with the screenshot and mention material differences.
 
 When the runtime cannot print, or the user wants the exact screenshot, use the bundled dependency-free Node helper for JPEG captures:
 
 ```bash
-node scripts/export-pdf.mjs /absolute/path/capture.jpg /absolute/path/capture.pdf
+node scripts/export-pdf.mjs --url "https://example.org/the-page" /absolute/path/capture.jpg /absolute/path/capture.pdf
 ```
 
-Resolve `scripts/` relative to this skill's folder. Node.js 18+ is required. The helper embeds the JPEG once without resampling and shows it across US Letter pages with half-inch margins. It cannot read pixels, so breaks fall at fixed intervals and may cross a line of text; say so in the handoff. Pass `--continuous` before the paths for one tall page when the user asks for that. It refuses to overwrite an existing PDF; choose a fresh filename when necessary.
+Resolve `scripts/` relative to this skill's folder. Node.js 18+ is required. The helper embeds the JPEG once without resampling and shows it across US Letter pages with half-inch margins, numbering them when there is more than one. Pass the captured page's address with `--url`, without credentials or session tokens in it, to finish with a page naming the source; a text PDF printed by the browser should likewise end with, or be accompanied by, the source URL. It cannot read pixels, so breaks fall at fixed intervals and may cross a line of text; say so in the handoff. Pass `--continuous` for one tall page, without numbers or a source page, when the user asks for that. It refuses to overwrite an existing PDF; choose a fresh filename when necessary.
 
 For PNG captures, preserve the original PNG and convert a temporary copy to RGB JPEG with an available local image converter (for example ImageMagick with `-background white -alpha remove -alpha off -colorspace sRGB -quality 90`), then pass that copy to the helper. Do not send screenshots to external conversion or OCR services. If a local OCR tool such as `ocrmypdf` is already installed, it may be run on the helper's output to add a searchable text layer; do not install one unasked. If local conversion is unavailable, deliver the screenshot and state what prevents the PDF export.
 

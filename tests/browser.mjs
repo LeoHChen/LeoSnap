@@ -7,12 +7,13 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createServer} from 'node:http';
 import {capturePage} from '../extension/capture.mjs';
+import {appendSourcePage, pdfPageCount} from '../extension/pdf.mjs';
 
 const profile = await mkdtemp(join(tmpdir(), 'full-page-capture-test-'));
 const fixture = await readFile(new URL('./fixtures/cleanup.html', import.meta.url));
 const assets = new Map(await Promise.all([
   'options.html', 'options.mjs', 'settings.mjs', 'pdf.mjs', 'style.css',
-  'preview.html', 'preview.mjs', 'store.mjs', 'paginate.mjs', 'version.mjs', 'popup.html', 'popup.mjs',
+  'preview.html', 'preview.mjs', 'store.mjs', 'paginate.mjs', 'version.mjs', 'popup.html', 'popup.mjs', 'bytes.mjs',
 ].map(async name => [`/${name}`, await readFile(new URL(`../extension/${name}`, import.meta.url))])));
 const server = createServer((request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
@@ -140,6 +141,8 @@ try {
     if (method === 'Page.printToPDF') {
       assert.equal(await evaluate('[...document.querySelectorAll("*")].filter(e => getComputedStyle(e).position === "fixed").length'), 0);
       assert.equal(await evaluate('matchMedia("screen").matches'), true);
+      assert.equal(params.displayHeaderFooter, true, 'pages are numbered');
+      assert.ok(await evaluate('innerWidth') < 800, 'printed while reflowed to the fitted width');
       assert.equal(await evaluate('getComputedStyle(document.querySelector("#site-footer")).display'), 'none', 'cleanup still applied while printing');
     }
     return realCommand(target, method, params);
@@ -148,9 +151,18 @@ try {
   assert.ok(fixedBefore >= 4);
   const printed = await capturePage(api, 7, {preload: false, hideFixedBottom: false, smartCleanup: true, textPdf: true});
   assert.equal(printed.pdfError, undefined);
-  const textPdf = Buffer.from(printed.pdfData, 'base64');
-  assert.equal(textPdf.subarray(0, 5).toString('latin1'), '%PDF-');
-  const textPdfPages = textPdf.toString('latin1').match(/\/Type\s*\/Page\b/g).length;
+  const chromePdf = Buffer.from(printed.pdfData, 'base64');
+  assert.equal(chromePdf.subarray(0, 5).toString('latin1'), '%PDF-');
+  const textPdfPages = chromePdf.toString('latin1').match(/\/Type\s*\/Page\b/g).length;
+  assert.equal(pdfPageCount(chromePdf), textPdfPages, 'page count read from Chrome\'s page tree');
+  assert.equal(printed.pdfPages, textPdfPages);
+  // Zoomed to the content: narrower than the 800px window, and the window is put back.
+  assert.ok(printed.pdfLayoutWidth >= 480 && printed.pdfLayoutWidth < 800, `layout width ${printed.pdfLayoutWidth}`);
+  assert.equal(await evaluate('innerWidth'), 800);
+  // The source page is appended to Chrome's own PDF, as the background worker does.
+  const textPdf = Buffer.from(appendSourcePage(new Uint8Array(chromePdf), {url: printed.url, created: printed.created}));
+  assert.equal(pdfPageCount(textPdf), textPdfPages + 1);
+  assert.ok(textPdf.subarray(chromePdf.length).toString('latin1').includes(`/URI (${url})`));
   assert.ok(textPdfPages >= 2, 'the fixture spans several Letter pages');
   assert.match(textPdf.toString('latin1'), /\/MediaBox\s*\[\s*0 0 612 792\s*\]/);
   assert.deepEqual(await sourceState(), before, 'text PDF restores exact inline styles and scroll');
@@ -164,6 +176,38 @@ try {
   assert.match(unprinted.pdfError, /Injected print failure/);
   assert.deepEqual(await sourceState(), before, 'print failure restores exact inline styles and scroll');
   assert.equal(detached, 5);
+
+  // End at selected text: the screenshot stops there, the text PDF drops what
+  // follows, the highlight is not captured, and the selection is given back.
+  const select = id => evaluate(`getSelection().selectAllChildren(document.querySelector(${JSON.stringify(id)})), getSelection().toString()`);
+  const displayOf = id => evaluate(`getComputedStyle(document.querySelector(${JSON.stringify(id)})).display`);
+  const footerBox = await evaluate(`(() => { const rect = document.querySelector('#article-footer').getBoundingClientRect(); return {top: rect.top + scrollY, bottom: rect.bottom + scrollY}; })()`);
+  for (const [mode, height, footer] of [['after', Math.ceil(footerBox.bottom + 8), 'block'], ['before', Math.ceil(footerBox.top - 4), 'none']]) {
+    assert.equal(await select('#article-footer'), 'Author and article sources');
+    api.debugger.sendCommand = async (target, method, params) => {
+      if (method === 'Page.captureScreenshot') assert.equal(await evaluate('getSelection().rangeCount'), 0, 'highlight cleared for the capture');
+      if (method === 'Page.printToPDF') {
+        assert.equal(await displayOf('#site-footer'), 'none', 'content below the selection is left out of the PDF');
+        assert.equal(await displayOf('#network-slot'), 'none');
+        assert.equal(await displayOf('#article-footer'), footer);
+        assert.equal(await displayOf('#story'), 'block');
+      }
+      return realCommand(target, method, params);
+    };
+    const ended = await capturePage(api, 7, {preload: false, hideFixedBottom: false, textPdf: true, endAtSelection: mode});
+    assert.equal(ended.height, height, `${mode} the selection`);
+    assert.deepEqual(ended.endedAtSelection, {mode, text: 'Author and article sources'});
+    assert.equal(ended.pdfError, undefined);
+    assert.equal(await evaluate('getSelection().toString()'), 'Author and article sources', 'selection restored');
+    assert.equal(await evaluate('innerWidth'), 800);
+    await evaluate('getSelection().removeAllRanges()');
+    assert.deepEqual(await sourceState(), before, 'ending at a selection restores exact inline styles and scroll');
+  }
+  api.debugger.sendCommand = realCommand;
+  const whole = await capturePage(api, 7, {preload: false, hideFixedBottom: false, endAtSelection: 'after'});
+  assert.equal(whole.height, baseline.height, 'nothing selected captures the whole page');
+  assert.equal(whole.endedAtSelection, undefined);
+  assert.equal(detached, 8);
   if (process.env.FPC_SAVE_PDF) await writeFile(process.env.FPC_SAVE_PDF, textPdf);
 
   // Exercise the real settings page and preview with storage/downloads stubs.
@@ -230,12 +274,14 @@ try {
     const {saveCapture} = await import('/store.mjs');
     const blob = new Blob([Uint8Array.fromBase64(${JSON.stringify(cleaned.data)})], {type: 'image/png'});
     const record = ${JSON.stringify({...cleaned, data: undefined})};
-    await saveCapture({...record, id: 'download-test', blob,
-      pdf: new Blob([Uint8Array.fromBase64(${JSON.stringify(printed.pdfData)})], {type: 'application/pdf'})});
+    await saveCapture({...record, id: 'download-test', blob, pdfPages: ${textPdfPages}, pdfLayoutWidth: ${printed.pdfLayoutWidth},
+      endedAtSelection: {mode: 'after', text: 'Author and article sources'},
+      pdf: new Blob([Uint8Array.fromBase64(${JSON.stringify(textPdf.toString('base64'))})], {type: 'application/pdf'})});
     await saveCapture({...record, id: 'fallback-test', blob, pdfError: 'Page.printToPDF timed out.'});
   })()`);
   await send('Page.navigate', {url: `${url}preview.html?id=download-test`});
   await waitFor('!!document.querySelector("#png") && !document.querySelector("#png").disabled');
+  assert.match(await evaluate('document.querySelector("#status").textContent'), /Ended after your selected text “Author and article sources”\./);
   await evaluate('document.querySelector("#png").click()');
   await waitFor('window.requestedDownloads.length === 1');
   assert.equal(await shownVersion(), 'v9.8.7', 'preview shows the manifest version');
@@ -267,18 +313,22 @@ try {
   })()`);
   const pageCount = bytes => Number(bytes.toString('latin1').match(/\/Count (\d+)/)[1]);
   assert.deepEqual(await downloaded(1), textPdf, 'text format downloads the PDF printed during capture');
-  assert.match(await status(), /selectable text/);
+  assert.match(await status(), new RegExp(`${textPdfPages} numbered Letter pages with selectable text, laid out ${printed.pdfLayoutWidth} px wide to fill the page, plus a source page\\.$`));
   assert.match(await evaluate('document.querySelector("#meta").textContent'), /text PDF/);
   await choose('image');
   const imagePdf = await downloaded(2);
   const expectedPages = Math.ceil(cleaned.height / Math.floor(cleaned.width * 720 / 540));
-  assert.ok(expectedPages >= 2 && pageCount(imagePdf) >= expectedPages && pageCount(imagePdf) <= expectedPages + 1);
-  assert.equal(imagePdf.toString('latin1').match(/\/MediaBox \[0 0 612 792\]/g).length, pageCount(imagePdf));
-  assert.equal(imagePdf.toString('latin1').match(/\/Subtype \/Image/g).length, pageCount(imagePdf));
-  assert.match(await status(), /Letter pages of screenshot\.$/);
+  // Screenshot pages are numbered and followed by one source page.
+  const imagePages = pageCount(imagePdf) - 1;
+  assert.ok(expectedPages >= 2 && imagePages >= expectedPages && imagePages <= expectedPages + 1);
+  assert.equal(imagePdf.toString('latin1').match(/\/MediaBox \[0 0 612 792\]/g).length, imagePages + 1);
+  assert.equal(imagePdf.toString('latin1').match(/\/Subtype \/Image/g).length, imagePages);
+  assert.ok(imagePdf.toString('latin1').includes(`(1 / ${imagePages}) Tj`) && imagePdf.toString('latin1').includes(`/URI (${url})`));
+  assert.match(await status(), /numbered Letter pages of screenshot, plus a source page\.$/);
   await choose('continuous');
   const continuousPdf = await downloaded(3);
   assert.equal(pageCount(continuousPdf), 1);
+  assert.ok(!continuousPdf.toString('latin1').includes('/URI'), 'the continuous page stays a single page');
   assert.match(continuousPdf.toString('latin1'), new RegExp(`/MediaBox \\[0 0 ${cleaned.width * 0.75} ${cleaned.height * 0.75}\\]`));
   assert.match(await status(), /one continuous screenshot page\.$/);
   if (process.env.FPC_SAVE_PDF) await writeFile(process.env.FPC_SAVE_PDF.replace(/\.pdf$/, '-image.pdf'), imagePdf);
@@ -289,13 +339,14 @@ try {
   await choose('text');
   const fallbackPdf = await downloaded(0);
   assert.equal(pageCount(fallbackPdf), pageCount(imagePdf));
-  assert.match(await status(), /Letter pages of screenshot\. A text PDF was not made for this capture \(Page\.printToPDF timed out\.\)/);
+  assert.match(await status(), /Letter pages of screenshot, plus a source page\. A text PDF was not made for this capture \(Page\.printToPDF timed out\.\)/);
   await send('Page.navigate', {url: `${url}popup.html`});
   await waitFor('!!document.querySelector("#capture")');
   await waitFor('document.querySelector(".brand [data-version]").textContent === "v9.8.7"');
   console.log(JSON.stringify({passed: true, versionShown: 'popup, preview, settings', baselineHeight: baseline.height, cleanedHeight: cleaned.height,
     cleanup: cleaned.cleanup, originalPixels, cleanPixels, restoredOnSuccessAndFailure: true,
-    textPdf: {pages: textPdfPages, bytes: textPdf.length, screenshotBytes: Buffer.from(printed.data, 'base64').length},
+    endAtSelection: 'after and before a selection, whole page without one',
+    textPdf: {pages: textPdfPages, layoutWidth: printed.pdfLayoutWidth, bytes: textPdf.length, screenshotBytes: Buffer.from(printed.data, 'base64').length},
     imagePdf: {pages: pageCount(imagePdf), bytes: imagePdf.length}, continuousPdfBytes: continuousPdf.length,
     settingsUI: 'defaults, persistence, validation, write failure, reset, PDF format passed',
     downloadsUI: 'PNG default folder, PDF updated folder/save dialog, all three PDF formats and text fallback passed'}, null, 2));
