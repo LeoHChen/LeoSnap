@@ -8,7 +8,7 @@
 </head>
 <body>
   <main class="settings">
-    <div class="brand"><span class="mark" aria-hidden="true">↕</span> FULL PAGE CAPTURE</div>
+    <div class="brand"><span class="mark" aria-hidden="true">↕</span> FULL PAGE CAPTURE <span class="version" data-version></span></div>
     <h1>Download settings</h1>
     <p>Choose where your PNG and PDF captures are saved, and how PDFs are built.</p>
     <form id="settings-form">
@@ -32,6 +32,7 @@
       <p id="settings-status" role="status" aria-live="polite"></p>
     </form>
   </main>
+  <script type="module" src="version.mjs"></script>
   <script type="module" src="options.mjs"></script>
 </body>
 </html>

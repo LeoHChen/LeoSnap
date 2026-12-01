@@ -14,6 +14,8 @@ Download `full-page-capture-v0.4.zip` from the [v0.4 release](https://github.com
 4. Click **Load unpacked** and select the `extension` folder (the one containing `manifest.json`).
 5. Pin **Full Page Capture** from Chrome's Extensions menu.
 
+The installed version is shown beside the name in the popup, the preview, and Download settings.
+
 Open an ordinary webpage, click the extension, and choose **Capture full page**. A preview opens when capture finishes. Download **PNG** or **PDF**.
 
 PDFs are paginated to US Letter (8.5 × 11 in) with half-inch margins. Choose the **PDF format** in **Download settings**:

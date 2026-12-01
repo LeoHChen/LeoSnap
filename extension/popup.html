@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Full Page Capture</title><link rel="stylesheet" href="style.css"></head>
 <body class="popup">
-  <div class="brand"><span class="mark" aria-hidden="true">↕</span> FULL PAGE CAPTURE</div>
+  <div class="brand"><span class="mark" aria-hidden="true">↕</span> FULL PAGE CAPTURE <span class="version" data-version></span></div>
   <h1>The whole page.<br>Yours to keep.</h1>
   <p>Save the page as a sharp image or a paginated PDF with real text.</p>
   <label class="option"><input id="preload" type="checkbox" checked> Scroll first to load more images</label>
@@ -12,5 +12,6 @@
   <p id="status" role="status" aria-live="polite" class="small">Local processing. No uploads.</p>
   <p class="small"><a href="options.html" target="_blank" rel="noopener">Download settings</a></p>
   <p class="small muted">Chrome briefly shows a debugging banner during capture. Close DevTools or other capture tools on this tab first.</p>
+  <script type="module" src="version.mjs"></script>
   <script type="module" src="popup.mjs"></script>
 </body></html>

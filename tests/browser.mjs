@@ -12,7 +12,7 @@ const profile = await mkdtemp(join(tmpdir(), 'full-page-capture-test-'));
 const fixture = await readFile(new URL('./fixtures/cleanup.html', import.meta.url));
 const assets = new Map(await Promise.all([
   'options.html', 'options.mjs', 'settings.mjs', 'pdf.mjs', 'style.css',
-  'preview.html', 'preview.mjs', 'store.mjs', 'paginate.mjs',
+  'preview.html', 'preview.mjs', 'store.mjs', 'paginate.mjs', 'version.mjs', 'popup.html', 'popup.mjs',
 ].map(async name => [`/${name}`, await readFile(new URL(`../extension/${name}`, import.meta.url))])));
 const server = createServer((request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
@@ -171,6 +171,7 @@ try {
   await send('Page.enable');
   await send('Page.addScriptToEvaluateOnNewDocument', {source: `
     window.chrome ||= {};
+    window.chrome.runtime = {getManifest: () => ({version: '9.8.7'})};
     window.chrome.storage = {local: {
       get: async () => JSON.parse(localStorage.getItem('test-settings') || '{}'),
       set: async value => {
@@ -195,6 +196,8 @@ try {
   assert.equal(await evaluate('document.querySelector("#folder").value'), 'screenshots');
   assert.equal(await evaluate('document.querySelector("#ask-where").checked'), false);
   assert.equal(await evaluate('document.querySelector("#pdf-format").value'), 'text');
+  const shownVersion = () => evaluate('document.querySelector(".brand [data-version]").textContent');
+  assert.equal(await shownVersion(), 'v9.8.7', 'settings page shows the manifest version');
   const submit = async (folder, askWhere, pdfFormat = 'text') => {
     await evaluate(`(() => {
       document.querySelector('#folder').value = ${JSON.stringify(folder)};
@@ -235,6 +238,7 @@ try {
   await waitFor('!!document.querySelector("#png") && !document.querySelector("#png").disabled');
   await evaluate('document.querySelector("#png").click()');
   await waitFor('window.requestedDownloads.length === 1');
+  assert.equal(await shownVersion(), 'v9.8.7', 'preview shows the manifest version');
   const png = await evaluate('window.requestedDownloads[0]');
   assert.ok(png.filename.startsWith('screenshots/') && png.filename.endsWith('.png'));
   assert.equal(png.saveAs, false);
@@ -286,7 +290,10 @@ try {
   const fallbackPdf = await downloaded(0);
   assert.equal(pageCount(fallbackPdf), pageCount(imagePdf));
   assert.match(await status(), /Letter pages of screenshot\. A text PDF was not made for this capture \(Page\.printToPDF timed out\.\)/);
-  console.log(JSON.stringify({passed: true, baselineHeight: baseline.height, cleanedHeight: cleaned.height,
+  await send('Page.navigate', {url: `${url}popup.html`});
+  await waitFor('!!document.querySelector("#capture")');
+  await waitFor('document.querySelector(".brand [data-version]").textContent === "v9.8.7"');
+  console.log(JSON.stringify({passed: true, versionShown: 'popup, preview, settings', baselineHeight: baseline.height, cleanedHeight: cleaned.height,
     cleanup: cleaned.cleanup, originalPixels, cleanPixels, restoredOnSuccessAndFailure: true,
     textPdf: {pages: textPdfPages, bytes: textPdf.length, screenshotBytes: Buffer.from(printed.data, 'base64').length},
     imagePdf: {pages: pageCount(imagePdf), bytes: imagePdf.length}, continuousPdfBytes: continuousPdf.length,

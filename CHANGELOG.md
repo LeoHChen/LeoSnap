@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.1 — 2026-11-30
+
+- Show the installed extension version beside the name in the popup, the preview, and Download settings.
+
 ## v0.4 — 2026-11-30
 
 - Paginate PDFs to US Letter (8.5 × 11 in) instead of one tall page.
