@@ -122,7 +122,7 @@ mkdir -p dist
 (cd extension && zip -r ../dist/leosnap-vX.Y.zip . -x '*.DS_Store')
 ```
 
-The website is the static page in `site/`, with no build step and no external resources. Preview it with `python3 -m http.server --directory site`. It is published from the `gh-pages` branch, which holds the contents of `site/`:
+The website is the static page in `site/`, with no build step, no scripts and no external resources of its own. Preview it with `python3 -m http.server --directory site`. It is published from the `gh-pages` branch, which holds the contents of `site/`:
 
 ```sh
 git subtree split --prefix site -b gh-pages
