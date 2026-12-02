@@ -4,6 +4,8 @@
 
 LeoSnap (formerly Full Page Capture) is a Chrome extension that captures an entire webpage, not just the part on screen, as a PNG image or a paginated PDF with real text. Everything happens on your device: no account, server, analytics, remote libraries, or build step. The repository also includes a Codex skill for the same job.
 
+Website: **[www.leochen.net/LeoSnap](https://www.leochen.net/LeoSnap/)**, with a sample PDF you can open and a comparison with other capture tools.
+
 Current version: **0.6.1**. See the [changelog](CHANGELOG.md) for what each version added.
 
 LeoSnap is free and completely open source: all of its code is in this repository, under the [MIT licence](LICENSE). **Feature requests are welcome.** If there is something you would like it to do, or a page that did not capture well, [open an issue](https://github.com/LeoHChen/LeoSnap/issues).
@@ -119,6 +121,15 @@ To build the unpacked extension archive used by releases, replacing `X.Y` with t
 mkdir -p dist
 (cd extension && zip -r ../dist/leosnap-vX.Y.zip . -x '*.DS_Store')
 ```
+
+The website is the static page in `site/`, with no build step and no external resources. Preview it with `python3 -m http.server --directory site`. It is published from the `gh-pages` branch, which holds the contents of `site/`:
+
+```sh
+git subtree split --prefix site -b gh-pages
+git push origin gh-pages --force
+```
+
+The comparison table on the site is dated; recheck the other products' pages before changing the date.
 
 The icon's source is `docs/icon.svg`, with a simplified `docs/icon-small.svg` for the 16 px size; the PNGs in `extension/icons` are rendered from them.
 

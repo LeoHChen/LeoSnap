@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeoSnap: free, open-source full-page screenshots and PDFs for Chrome</title>
+<meta name="description" content="LeoSnap is a free, open-source Chrome extension that saves a whole webpage as a PNG or as a PDF with real, selectable text. No account, no ads, no uploads.">
+<link rel="canonical" href="https://www.leochen.net/LeoSnap/">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="assets/icon-128.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="LeoSnap: the whole page, yours to keep">
+<meta property="og:description" content="A free, open-source Chrome extension that saves a whole webpage as a PNG or a PDF with real text. No account, no ads, no uploads.">
+<meta property="og:url" content="https://www.leochen.net/LeoSnap/">
+<meta property="og:image" content="https://www.leochen.net/LeoSnap/assets/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="wrap top">
+  <a class="brand" href="./" aria-label="LeoSnap home"><img src="assets/icon.svg" alt="" width="34" height="34">LEOSNAP</a>
+  <nav aria-label="Sections">
+    <a href="#free">Free and open</a>
+    <a href="#compare">Compare</a>
+    <a href="#requests">Requests</a>
+    <a href="https://github.com/LeoHChen/LeoSnap">GitHub</a>
+    <a class="button" href="#install">Install</a>
+  </nav>
+</header>
+
+<main>
+
+<section class="wrap hero">
+  <div class="hero-copy">
+    <h1>The whole page.<br>Yours to keep.</h1>
+    <p class="lede">LeoSnap is a Chrome extension that saves an entire webpage, top to bottom, as a PNG or as a PDF with real, selectable text. It is free and open source, and it does all of the work on your own computer.</p>
+    <div class="actions">
+      <a class="button primary" href="https://github.com/LeoHChen/LeoSnap/releases/latest">Download for Chrome</a>
+      <a class="button" href="https://github.com/LeoHChen/LeoSnap">Read the source</a>
+    </div>
+    <p class="note">Free under the MIT licence. No account, no ads, no uploads. Chrome 118 or later.</p>
+  </div>
+  <figure class="longpage">
+    <div class="strip">
+    <div class="finder" aria-hidden="true"><i></i><i></i><i></i><i></i><span>What fits on your screen</span></div>
+    <img src="assets/capture.webp" width="720" height="1677" alt="A long article about tide tables, captured from its masthead to its last paragraph in a single image.">
+    </div>
+    <figcaption>What LeoSnap saved: all 2,978 pixels of this page, in one capture.</figcaption>
+  </figure>
+</section>
+
+<section class="band" id="pdf">
+  <div class="wrap">
+    <h2>A PDF you can search, not a picture of one</h2>
+    <p class="lede">A screenshot dropped into a PDF is still a picture. LeoSnap has Chrome's own print engine lay the page out on Letter sheets, so the words stay words: you can select, search and copy them, and lines are not sliced in half between pages.</p>
+    <ol class="sheets" aria-label="The four pages of the sample PDF">
+      <li><img src="assets/page-1.webp" width="760" height="984" loading="lazy" alt="Page 1 of the sample PDF: the article's title, picture and opening paragraphs."><span>Page 1 of 3</span></li>
+      <li><img src="assets/page-2.webp" width="760" height="984" loading="lazy" alt="Page 2: a table, a chart and more of the article."><span>Page 2 of 3</span></li>
+      <li><img src="assets/page-3.webp" width="760" height="984" loading="lazy" alt="Page 3: the end of the article."><span>Page 3 of 3</span></li>
+      <li><img src="assets/page-4.webp" width="760" height="984" loading="lazy" alt="A closing page with the address of the captured page and the capture time."><span>Last sheet: the page's address, as a link, and when you captured it</span></li>
+    </ol>
+    <div class="sample">
+      <p>Check it yourself. This is the real output for the page above:</p>
+      <p><a href="sample/leosnap-sample.pdf">Open the PDF</a> (242 KB, try selecting a sentence)</p>
+      <p><a href="sample/leosnap-sample.png">Open the PNG</a> (455 KB)</p>
+    </div>
+  </div>
+</section>
+
+<section class="band free" id="free">
+  <div class="wrap">
+    <h2>Free, and there is no paid version to move you to</h2>
+    <p class="lede">LeoSnap is not the free tier of something. It is the whole thing, and the code is public so you do not have to take that on trust.</p>
+    <dl class="pledges">
+      <div>
+        <dt>Nothing is locked</dt>
+        <dd>Every feature is in the one version there is. No trial, no watermark, no daily limit, no “upgrade to export”.</dd>
+      </div>
+      <div>
+        <dt>No account</dt>
+        <dd>You never sign in, because there is nothing to sign in to. Captures stay in your browser until you save them to a folder you chose.</dd>
+      </div>
+      <div>
+        <dt>No tracking, no ads</dt>
+        <dd>There is no analytics and no network code. The extension's security policy sets <code>connect-src 'none'</code>, which bars its own pages from opening a connection to anywhere.</dd>
+      </div>
+      <div>
+        <dt>Open source under MIT</dt>
+        <dd>About 1,600 lines of plain JavaScript, with no dependencies and no build step, so what is in the repository is what runs in your browser. Read it, fork it, or build on it.</dd>
+      </div>
+    </dl>
+    <div class="actions">
+      <a class="button primary" href="https://github.com/LeoHChen/LeoSnap">See the code on GitHub</a>
+      <a class="button" href="https://github.com/LeoHChen/LeoSnap/blob/main/LICENSE">Read the licence</a>
+      <a class="button" href="https://github.com/LeoHChen/LeoSnap/blob/main/PRIVACY.md">Privacy policy</a>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="features">
+  <div class="wrap">
+    <h2>One button, and a few choices worth having</h2>
+    <div class="does">
+      <figure>
+        <img src="assets/popup.webp" width="700" height="1492" loading="lazy" alt="The LeoSnap popup: three checkboxes, a choice for what to do with selected text, and a Capture full page button.">
+        <figcaption>The entire interface. Alt+Shift+P opens it.</figcaption>
+      </figure>
+      <dl class="features">
+        <div>
+          <dt><h3>Pages that fill the sheet</h3></dt>
+          <dd>A wide window printed as it stands gives small text between empty margins. LeoSnap finds where the content sits and zooms the layout to fit the paper.</dd>
+        </div>
+        <div>
+          <dt><h3>Stop where you say</h3></dt>
+          <dd>Select a heading or a sentence before you capture, and the capture ends there. Good for leaving out comments and “related” links.</dd>
+        </div>
+        <div>
+          <dt><h3>Clean up first, if you like</h3></dt>
+          <dd>One checkbox removes likely ads, floating toolbars and the site footer. Another hides bars stuck to the bottom of the screen.</dd>
+        </div>
+        <div>
+          <dt><h3>Images that load late</h3></dt>
+          <dd>It scrolls the page before capturing, so pictures that only load when you reach them are in the result.</dd>
+        </div>
+        <div>
+          <dt><h3>Numbered pages and a source</h3></dt>
+          <dd>Multi-page PDFs are numbered. The last sheet records the page's address and the time, so a saved article keeps its citation.</dd>
+        </div>
+        <div>
+          <dt><h3>Three kinds of PDF</h3></dt>
+          <dd>Letter pages with real text, Letter pages cut from the exact screenshot, or one continuous page for scrolling.</dd>
+        </div>
+        <div>
+          <dt><h3>Long pages stay accurate</h3></dt>
+          <dd>Chrome cannot read screenshots beyond 16,384 pixels. LeoSnap scales very long captures to fit and tells you, instead of repeating or dropping parts.</dd>
+        </div>
+        <div>
+          <dt><h3>Saved where you want</h3></dt>
+          <dd>Pick a folder inside Downloads once, or be asked each time. Files are never overwritten.</dd>
+        </div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="compare">
+  <div class="wrap">
+    <h2>How it compares</h2>
+    <p class="lede">There are good, popular tools for this job. Here is how LeoSnap differs from the ones most people use, and where they do more. Everything in the table comes from each product's own pages, checked on 2 December 2026.</p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Comparison table">
+    <table class="compare">
+      <thead>
+        <tr>
+          <td></td>
+          <th scope="col" class="us">LeoSnap</th>
+          <th scope="col">GoFullPage<small>11 million users</small></th>
+          <th scope="col">FireShot<small>3 million users</small></th>
+          <th scope="col">Awesome Screenshot<small>4 million users</small></th>
+          <th scope="col">Chrome by itself<small>DevTools and Print</small></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Price</th>
+          <td class="us">Free. There is no paid version.</td>
+          <td>Capture and export are free. Premium is $1 a month.</td>
+          <td>Lite is free. Pro is $39.95 a year or $99.95 once.</td>
+          <td>Free with limits on cloud storage. Paid plans from $5 a month, billed yearly.</td>
+          <td>Free.</td>
+        </tr>
+        <tr>
+          <th scope="row">Source code</th>
+          <td class="us">Open, MIT licence.</td>
+          <td>Closed. An early version is public; the store version has been private since 2018.</td>
+          <td>Closed, proprietary licence.</td>
+          <td>No public source.</td>
+          <td>Chromium is open source.</td>
+        </tr>
+        <tr>
+          <th scope="row">Account</th>
+          <td class="us">None.</td>
+          <td>None for free use. Sign-in for Premium.</td>
+          <td>None. Pro uses a licence key.</td>
+          <td>Needed for cloud saving and share links.</td>
+          <td>None.</td>
+        </tr>
+        <tr>
+          <th scope="row">Text in the PDF</th>
+          <td class="us">Real, selectable text.</td>
+          <td>The screenshot image, placed on pages.</td>
+          <td>Searchable text and links are Pro features.</td>
+          <td>Its help pages do not say.</td>
+          <td>Print gives real text, in the site's print layout if it has one.</td>
+        </tr>
+        <tr>
+          <th scope="row">Paper pages</th>
+          <td class="us">US Letter, numbered, with a source page.</td>
+          <td>Letter, Legal and A4 are free. Smarter page breaks are Premium.</td>
+          <td>One long page in Lite. Split pages and custom sizes in Pro.</td>
+          <td>Its help pages do not say.</td>
+          <td>Any size in Print. The DevTools screenshot is an image only.</td>
+        </tr>
+        <tr>
+          <th scope="row">Where captures go</th>
+          <td class="us">They stay on your computer.</td>
+          <td>They stay in your browser.</td>
+          <td>Stored locally unless you choose to share.</td>
+          <td>Your computer, or its cloud when you sign in.</td>
+          <td>They stay on your computer.</td>
+        </tr>
+        <tr>
+          <th scope="row">Editing and extras</th>
+          <td class="us">None. It captures and saves.</td>
+          <td>Crop, annotate and blur in Premium. Captures scrolling panels and frames.</td>
+          <td>Annotation, batch capture, all open tabs into one PDF.</td>
+          <td>Annotation, screen recording, share links, integrations.</td>
+          <td>None.</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note sources">Sources: <a href="https://gofullpage.com/faq">GoFullPage FAQ</a> and <a href="https://gofullpage.com/premium">Premium</a>; <a href="https://getfireshot.com/features.php">FireShot features</a> and <a href="https://getfireshot.com/buy.php">prices</a>; <a href="https://www.awesomescreenshot.com/pricing">Awesome Screenshot pricing</a>; user counts from each Chrome Web Store listing. Prices are list prices in US dollars. If something here is out of date, <a href="https://github.com/LeoHChen/LeoSnap/issues/new">tell me</a> and I will correct it.</p>
+    <div class="fair">
+      <div>
+        <h3>Choose something else if you need</h3>
+        <ul>
+          <li>To crop, annotate or blur a capture. GoFullPage Premium, FireShot and Awesome Screenshot have editors. LeoSnap has none.</li>
+          <li>A4 or Legal paper. GoFullPage offers both. LeoSnap makes US Letter pages only, for now.</li>
+          <li>Screen recording or share links. That is Awesome Screenshot's territory.</li>
+          <li>Firefox or Edge. GoFullPage is on both. LeoSnap is built and tested for Chrome.</li>
+          <li>A scrolling panel or frame inside a page. GoFullPage captures those. LeoSnap captures the main document.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Choose LeoSnap if you want</h3>
+        <ul>
+          <li>A PDF with real text without paying for it.</li>
+          <li>The page as it looks on screen, fitted to the paper. Chrome's own Print also keeps real text, but it uses the site's print stylesheet, which often rearranges or drops things.</li>
+          <li>Control over what gets left out: clean the page first, or end the capture at the text you select.</li>
+          <li>Code you can read before you trust it with the debugger permission.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="permissions">
+  <div class="wrap split">
+    <div>
+      <h2>It asks for one alarming permission. Here is why.</h2>
+      <p class="lede" style="margin-top:22px">Chrome's reliable full-page screenshot and its print-to-PDF are only reachable through the browser's debugging interface. Chrome's install warning for that is broad, because the interface is powerful.</p>
+      <p class="measure">LeoSnap attaches to the tab you are on when you press Capture, and detaches when the capture is done, including when something fails. Chrome shows a banner for as long as it is attached. The code that does this is one file, <a href="https://github.com/LeoHChen/LeoSnap/blob/main/extension/capture.mjs"><code>capture.mjs</code></a>.</p>
+    </div>
+    <dl class="perms">
+      <div>
+        <dt><h3><code>debugger</code></h3></dt>
+        <dd>Take the full-page screenshot, print to PDF, and prepare the page for both: scrolling, cleanup, layout width, ending at your selection.</dd>
+      </div>
+      <div>
+        <dt><h3><code>activeTab</code></h3></dt>
+        <dd>Read the title and address of the one tab you used LeoSnap on. No access to your other tabs or your history.</dd>
+      </div>
+      <div>
+        <dt><h3><code>downloads</code></h3></dt>
+        <dd>Save the PNG or PDF to your folder.</dd>
+      </div>
+      <div>
+        <dt><h3><code>storage</code></h3></dt>
+        <dd>Remember your folder and PDF format on this device. Captures you have not saved are deleted after 24 hours.</dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+<section class="band ask" id="requests">
+  <div class="wrap">
+    <h2>Tell me what it should do next</h2>
+    <p class="lede">LeoSnap is made by one person, in the open. If you want a feature, or a page came out wrong, open an issue. You do not need to be a programmer: a link to the page and a sentence about what happened is enough.</p>
+    <div class="actions">
+      <a class="button primary" href="https://github.com/LeoHChen/LeoSnap/issues/new">Request a feature</a>
+      <a class="button" href="https://github.com/LeoHChen/LeoSnap/issues">See what has been asked</a>
+      <a class="button" href="https://github.com/LeoHChen/LeoSnap/blob/main/CHANGELOG.md">What changed in each version</a>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="install">
+  <div class="wrap">
+    <h2>Install it</h2>
+    <p class="lede">LeoSnap installs from a zip for now, which takes about a minute. A Chrome Web Store listing is on the way.</p>
+    <ol class="steps">
+      <li><a href="https://github.com/LeoHChen/LeoSnap/releases/latest">Download the latest zip</a> and unzip it somewhere it can stay.</li>
+      <li>Open <code>chrome://extensions</code> and turn on Developer mode.</li>
+      <li>Click Load unpacked and choose the unzipped folder.</li>
+      <li>Pin LeoSnap, open any page, and click Capture full page.</li>
+    </ol>
+    <div class="actions">
+      <a class="button primary" href="https://github.com/LeoHChen/LeoSnap/releases/latest">Download for Chrome</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>LeoSnap is made by Leo Chen and released under the MIT licence. This site sets no cookies and loads no fonts, scripts or trackers from anyone else.</p>
+    <ul>
+      <li><a href="https://github.com/LeoHChen/LeoSnap">GitHub</a></li>
+      <li><a href="https://github.com/LeoHChen/LeoSnap/releases">Releases</a></li>
+      <li><a href="https://github.com/LeoHChen/LeoSnap/issues">Issues</a></li>
+      <li><a href="https://github.com/LeoHChen/LeoSnap/blob/main/PRIVACY.md">Privacy</a></li>
+    </ul>
+  </div>
+</footer>
+
+</body>
+</html>
