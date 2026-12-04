@@ -1,0 +1,18 @@
+# LeoSnap
+
+> Free, MIT-licensed Chrome extension and agent skill for full-page screenshots and PDFs.
+
+The Chrome extension captures a whole webpage as a PNG or a PDF with selectable text. The agent skill uses the current session's browser tools and requires full-page screenshot support and a way to save artifacts. Its JPEG-to-PDF fallback runs locally with Node.js 18 or newer and creates an image-based PDF.
+
+## Install and use
+
+- [Chrome Web Store](https://chromewebstore.google.com/detail/leosnap-full-page-screens/nlncncmpiknacmfjlpaicbokinfbohbg): Official extension listing.
+- [Agent installation](https://github.com/LeoHChen/LeoSnap#install-for-agents): Skills CLI, manual installation, and GitHub marketplace commands for Codex and Claude Code.
+- [Skill source](https://github.com/LeoHChen/LeoSnap/blob/main/plugins/leosnap/skills/full-page-screenshot/SKILL.md): Capture and export instructions. For installation, use the full folder with its scripts.
+- [Repository](https://github.com/LeoHChen/LeoSnap): Extension, agent plugin, website source, and issue tracker.
+- [Privacy policy](https://github.com/LeoHChen/LeoSnap/blob/main/PRIVACY.md): Extension data handling and agent-tool boundary.
+
+## Optional
+
+- [Sample PDF](https://www.leochen.net/LeoSnap/sample/leosnap-sample.pdf): Example extension output with selectable text.
+- [Sample PNG](https://www.leochen.net/LeoSnap/sample/leosnap-sample.png): Full-page capture of the same article.

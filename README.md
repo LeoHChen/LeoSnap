@@ -2,11 +2,11 @@
 
 <img src="extension/icons/128.png" alt="LeoSnap icon" width="96" align="right">
 
-LeoSnap (formerly Full Page Capture) is a Chrome extension that captures an entire webpage, not just the part on screen, as a PNG image or a paginated PDF with real text. Everything happens on your device: no account, server, analytics, remote libraries, or build step. The repository also includes a Codex skill for the same job.
+LeoSnap captures a whole webpage as a PNG or a paginated PDF with selectable text. The Chrome extension runs on your device without an account, ads, analytics, or uploads. The companion agent skill uses the browser tools available in your agent session.
 
-Website: **[www.leochen.net/LeoSnap](https://www.leochen.net/LeoSnap/)**, with a sample PDF you can open and a comparison with other capture tools.
+**[Add to Chrome](https://chromewebstore.google.com/detail/leosnap-full-page-screens/nlncncmpiknacmfjlpaicbokinfbohbg)** · **[Install the agent skill](#install-for-agents)** · [Open a sample PDF](https://www.leochen.net/LeoSnap/sample/leosnap-sample.pdf) · [Project website](https://www.leochen.net/LeoSnap/)
 
-Current version: **0.6.1**. See the [changelog](CHANGELOG.md) for what each version added.
+Chrome extension version **0.6.1**. See the [changelog](CHANGELOG.md).
 
 LeoSnap is free and completely open source: all of its code is in this repository, under the [MIT licence](LICENSE). **Feature requests are welcome.** If there is something you would like it to do, or a page that did not capture well, [open an issue](https://github.com/LeoHChen/LeoSnap/issues).
 
@@ -20,7 +20,11 @@ LeoSnap is free and completely open source: all of its code is in this repositor
 - **Optional cleanup.** Remove ads, floating toolbars, and the site footer; hide bottom-fixed overlays; scroll first so lazy images load.
 - **Your choice of PDF format and download folder**, remembered on your device.
 
-## Install
+## Install for Chrome
+
+Open the [official Chrome Web Store listing](https://chromewebstore.google.com/detail/leosnap-full-page-screens/nlncncmpiknacmfjlpaicbokinfbohbg), click **Add to Chrome**, and pin **LeoSnap** from Chrome's Extensions menu. Requires Chrome 118 or later. Chrome shows a debugger permission warning, which enables capture and PDF export. See [Permissions and privacy](#permissions-and-privacy).
+
+### Install from source or a release ZIP
 
 Download `leosnap-vX.Y.zip` from the [latest release](https://github.com/LeoHChen/LeoSnap/releases/latest) and unzip it, or clone this repository and use its `extension` folder.
 
@@ -31,6 +35,39 @@ Download `leosnap-vX.Y.zip` from the [latest release](https://github.com/LeoHChe
 5. Pin **LeoSnap** from Chrome's Extensions menu.
 
 To update, replace the folder's files with the new ZIP contents and click **Reload** on `chrome://extensions`. The installed version is shown beside the name in the popup, the preview, and Download settings.
+
+## Install for agents
+
+The [full-page-screenshot skill](plugins/leosnap/skills/full-page-screenshot/SKILL.md) works with a browser tool that can capture an entire page and save it as a file. Browser printing can produce a PDF with selectable text. The included JPEG-to-PDF fallback uses Node.js 18 or newer and produces an image-based PDF. The skill runs with your existing tools and works independently of the Chrome extension.
+
+### Agent skill through the Skills CLI
+
+```sh
+npx skills add LeoHChen/LeoSnap --skill full-page-screenshot
+```
+
+Pick your agent and install scope when prompted. To install manually, copy the whole [`full-page-screenshot`](plugins/leosnap/skills/full-page-screenshot) folder, including `scripts/`, into your agent's skills directory. Codex looks in `.agents/skills/` for a project or `~/.agents/skills/` for your user. Claude Code looks in `.claude/skills/` or `~/.claude/skills/`. Start a new session if the skill does not appear.
+
+### Agent plugin through the GitHub marketplace
+
+In Claude Code 2.1.275 or newer, run:
+
+```text
+/plugin install leosnap --marketplace LeoHChen/LeoSnap
+```
+
+In the Codex CLI, run:
+
+```sh
+codex plugin marketplace add LeoHChen/LeoSnap
+codex plugin add leosnap@leosnap
+```
+
+Use one install method per agent. In Codex, invoke `$full-page-screenshot` or select LeoSnap from the plugin picker. In Claude Code, invoke `/leosnap:full-page-screenshot` after installing the plugin. Try this with the [project homepage](https://www.leochen.net/LeoSnap/) open:
+
+> Capture the full LeoSnap homepage as an image and a paginated PDF. Save both files and tell me whether the PDF text is selectable.
+
+Agents browsing this repo can start with [AGENTS.md](AGENTS.md). Maintainers can find packaging and catalog submission steps in the [distribution guide](docs/agent-distribution.md).
 
 ## Capture a page
 
@@ -91,16 +128,12 @@ Some pages, Chrome internal pages, built-in PDF viewers, enterprise-restricted t
 
 Chrome's compositor cannot reliably read a screenshot dimension above 16,384 device pixels. The extension detects device pixel ratio and scales oversized captures so the complete page remains accurate instead of silently repeating or truncating pixels. The preview reports the CSS dimensions, DPR, output dimensions, and any resolution reduction. Captures are additionally limited to 60 million CSS pixels, 60,000 CSS pixels high, or 16,000 wide. Zooming out, or ending the capture at a selection, can help. Screenshot-based PDF formats may lower resolution further for Chrome's canvas limits and disclose this in the preview. Text PDFs are not affected by these image limits.
 
-## Codex skill
+## Convert an existing screenshot to PDF
 
-The packaged skill is `skill/full-page-screenshot`. Copy it into your Codex skills directory, normally `~/.codex/skills/full-page-screenshot`, and start a new Codex session so it is discovered. Then ask:
-
-> Use $full-page-screenshot to capture this entire page and save a PDF.
-
-The skill uses the browser tools available in that Codex session; the Chrome extension is not required. Its PDF converter needs only Node.js 18+. For an existing JPEG:
+Run the bundled converter with Node.js 18 or newer:
 
 ```sh
-node skill/full-page-screenshot/scripts/export-pdf.mjs capture.jpg capture.pdf
+node plugins/leosnap/skills/full-page-screenshot/scripts/export-pdf.mjs capture.jpg capture.pdf
 ```
 
 This writes numbered US Letter pages. Add `--url https://example.org/page` to finish with a page naming the captured URL, or `--continuous` for one tall page. The converter cannot read pixels, so its page breaks fall at fixed intervals; the skill prefers the browser's own print-to-PDF when the session offers it.
@@ -122,18 +155,17 @@ mkdir -p dist
 (cd extension && zip -r ../dist/leosnap-vX.Y.zip . -x '*.DS_Store')
 ```
 
-The website is the static page in `site/`, with no build step, no scripts and no external resources of its own. Preview it with `python3 -m http.server --directory site`. It is published from the `gh-pages` branch, which holds the contents of `site/`:
+The [project website](https://www.leochen.net/LeoSnap/) is hosted on GitHub Pages. Its source is in `site/`. Preview it with `python3 -m http.server --directory site`. The [`gh-pages` branch](https://github.com/LeoHChen/LeoSnap/tree/gh-pages) holds the published site. After merging a site update, publish it from an up-to-date `main` checkout:
 
 ```sh
-git subtree split --prefix site -b gh-pages
-git push origin gh-pages --force
+git subtree push --prefix site origin gh-pages
 ```
 
 The comparison table on the site is dated; recheck the other products' pages before changing the date.
 
 The icon's source is `docs/icon.svg`, with a simplified `docs/icon-small.svg` for the 16 px size; the PNGs in `extension/icons` are rendered from them.
 
-See `VERIFICATION.md` for what was checked and which live extension checks remain. No extension has been silently installed or submitted to the Chrome Web Store.
+See [verification notes](VERIFICATION.md) for test coverage and the installed-extension smoke test.
 
 Chrome API references: [chrome.debugger](https://developer.chrome.com/docs/extensions/reference/api/debugger), [Page.captureScreenshot](https://chromedevtools.github.io/devtools-protocol/1-3/Page/#method-captureScreenshot), and [Page.printToPDF](https://chromedevtools.github.io/devtools-protocol/1-3/Page/#method-printToPDF).
 

@@ -1,0 +1,10 @@
+{
+  "name": "leosnap",
+  "version": "0.1.0",
+  "description": "Capture whole webpages as screenshots and paginated PDFs with your agent's browser tools.",
+  "author": { "name": "Leo Chen" },
+  "homepage": "https://www.leochen.net/LeoSnap/",
+  "repository": "https://github.com/LeoHChen/LeoSnap",
+  "license": "MIT",
+  "keywords": ["screenshot", "browser", "pdf"]
+}

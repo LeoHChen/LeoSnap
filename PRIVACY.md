@@ -1,6 +1,6 @@
 # LeoSnap privacy policy
 
-Effective 1 December 2026.
+Effective 1 December 2026. Agent skill section added 3 December 2026.
 
 LeoSnap is a Chrome extension that captures a full webpage as an image or a PDF. It is designed so that everything happens on your own device.
 
@@ -40,6 +40,10 @@ LeoSnap requests no access to websites in general ("host permissions") and does 
 ## Removing your data
 
 Delete a capture from its preview, or wait for the 24-hour cleanup. Removing the extension from Chrome deletes everything it stored.
+
+## Agent skill and plugin
+
+The companion skill and plugin use the browser and file tools available in your agent session. Those tools may process the captured page, its URL, and the resulting image or PDF under the host's privacy and retention policies. The bundled JPEG-to-PDF script reads the input file and writes the PDF locally without network requests. The skill and plugin provide no LeoSnap service that receives captures. Use your agent host's file and conversation controls to remove artifacts it stores.
 
 ## Changes
 

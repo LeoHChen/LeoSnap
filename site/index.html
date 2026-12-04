@@ -37,8 +37,8 @@
     <h1>The whole page.<br>Yours to keep.</h1>
     <p class="lede">LeoSnap is a Chrome extension that saves an entire webpage, top to bottom, as a PNG or as a PDF with real, selectable text. It is free and open source, and it does all of the work on your own computer.</p>
     <div class="actions">
-      <a class="button primary" href="https://github.com/LeoHChen/LeoSnap/releases/latest">Download for Chrome</a>
-      <a class="button" href="https://github.com/LeoHChen/LeoSnap">Read the source</a>
+      <a class="button primary" href="https://chromewebstore.google.com/detail/leosnap-full-page-screens/nlncncmpiknacmfjlpaicbokinfbohbg">Add to Chrome</a>
+      <a class="button" href="#agents">Install the agent skill</a>
     </div>
     <p class="note">Free under the MIT licence. No account, no ads, no uploads. Chrome 118 or later.</p>
   </div>
@@ -288,17 +288,29 @@
 
 <section class="band" id="install">
   <div class="wrap">
-    <h2>Install it</h2>
-    <p class="lede">LeoSnap installs from a zip for now, which takes about a minute. A Chrome Web Store listing is on the way.</p>
+    <h2>Install in Chrome</h2>
+    <p class="lede">Get LeoSnap from the Chrome Web Store. It’s free and works with Chrome 118 or later.</p>
     <ol class="steps">
-      <li><a href="https://github.com/LeoHChen/LeoSnap/releases/latest">Download the latest zip</a> and unzip it somewhere it can stay.</li>
-      <li>Open <code>chrome://extensions</code> and turn on Developer mode.</li>
-      <li>Click Load unpacked and choose the unzipped folder.</li>
-      <li>Pin LeoSnap, open any page, and click Capture full page.</li>
+      <li>Click <strong>Add to Chrome</strong> on the listing and review the <a href="#permissions">permissions</a>.</li>
+      <li>Pin LeoSnap from Chrome’s Extensions menu.</li>
+      <li>Open a webpage and click <strong>Capture full page</strong>.</li>
     </ol>
     <div class="actions">
-      <a class="button primary" href="https://github.com/LeoHChen/LeoSnap/releases/latest">Download for Chrome</a>
+      <a class="button primary" href="https://chromewebstore.google.com/detail/leosnap-full-page-screens/nlncncmpiknacmfjlpaicbokinfbohbg">Add to Chrome</a>
+      <a class="button" href="https://github.com/LeoHChen/LeoSnap#install-from-source-or-a-release-zip">Install from source or ZIP</a>
     </div>
+  </div>
+</section>
+
+<section class="band" id="agents">
+  <div class="wrap">
+    <h2>Save a full page with your agent</h2>
+    <p class="lede">Install the LeoSnap skill in Codex, Claude Code, or another compatible agent. It uses your agent’s existing browser tools and can save a full-page image and a PDF when those tools support it.</p>
+    <div class="actions">
+      <a class="button primary" href="https://github.com/LeoHChen/LeoSnap#install-for-agents">Agent install commands</a>
+      <a class="button" href="https://github.com/LeoHChen/LeoSnap/blob/main/plugins/leosnap/skills/full-page-screenshot/SKILL.md">Read the skill</a>
+    </div>
+    <p class="note">Try asking your agent to capture this homepage as an image and a paginated PDF, then check whether the PDF text is selectable.</p>
   </div>
 </section>
 
@@ -309,6 +321,7 @@
     <p>LeoSnap is made by Leo Chen and released under the MIT licence. This page is plain HTML and CSS, with no scripts of its own.</p>
     <ul>
       <li><a href="https://github.com/LeoHChen/LeoSnap">GitHub</a></li>
+      <li><a href="llms.txt">Agent guide</a></li>
       <li><a href="https://github.com/LeoHChen/LeoSnap/releases">Releases</a></li>
       <li><a href="https://github.com/LeoHChen/LeoSnap/issues">Issues</a></li>
       <li><a href="https://github.com/LeoHChen/LeoSnap/blob/main/PRIVACY.md">Privacy</a></li>

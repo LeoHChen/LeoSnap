@@ -486,7 +486,7 @@ test('a failed text PDF keeps the screenshot, reports why, and still restores th
 test('extension and skill PDF implementations stay byte-identical', async () => {
   const [extensionPdf, skillPdf] = await Promise.all([
     readFile(new URL('../extension/pdf.mjs', import.meta.url)),
-    readFile(new URL('../skill/full-page-screenshot/scripts/pdf.mjs', import.meta.url)),
+    readFile(new URL('../plugins/leosnap/skills/full-page-screenshot/scripts/pdf.mjs', import.meta.url)),
   ]);
   assert.deepEqual(extensionPdf, skillPdf);
 });

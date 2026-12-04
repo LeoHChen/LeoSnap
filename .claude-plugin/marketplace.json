@@ -1,0 +1,13 @@
+{
+  "name": "leosnap",
+  "description": "Free, open-source full-page screenshots and PDFs",
+  "owner": { "name": "Leo Chen" },
+  "plugins": [
+    {
+      "name": "leosnap",
+      "source": "./plugins/leosnap",
+      "description": "Capture whole webpages with your agent's browser tools.",
+      "category": "productivity"
+    }
+  ]
+}

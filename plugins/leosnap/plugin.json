@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "leosnap",
+  "version": "0.1.0",
+  "description": "Capture whole webpages as screenshots and paginated PDFs with your agent's browser tools.",
+  "author": { "name": "Leo Chen" },
+  "homepage": "https://www.leochen.net/LeoSnap/",
+  "repository": "https://github.com/LeoHChen/LeoSnap",
+  "license": "MIT",
+  "keywords": ["screenshot", "browser", "pdf"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "LeoSnap",
+        "shortDescription": "Capture entire webpages as images and PDFs",
+        "longDescription": "Save a whole webpage as an image and, when requested, a paginated PDF. LeoSnap uses the browser tools already available to your agent. Browser printing can preserve selectable text. A bundled local helper can export JPEG captures to PDF with Node.js 18 or newer.",
+        "developerName": "Leo Chen",
+        "category": "Productivity",
+        "websiteURL": "https://www.leochen.net/LeoSnap/",
+        "privacyPolicyURL": "https://github.com/LeoHChen/LeoSnap/blob/main/PRIVACY.md",
+        "defaultPrompt": ["Capture this whole webpage and save the screenshot and a paginated PDF."],
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      }
+    }
+  }
+}

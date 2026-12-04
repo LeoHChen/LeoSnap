@@ -78,8 +78,8 @@ The original review exercised the extension's capture, preview, PNG, and PDF cod
 
 1. Unzip the release and load its folder unpacked, then open a normal long article with DevTools closed and other browser automation stopped.
 2. Scroll partway down, invoke LeoSnap, and confirm the capture preview opens with the article beginning and footer present. Check that the source tab returns to the original scroll position.
-3. Download PNG and PDF. Confirm the chosen files open, the PDF has one continuous page, and neither output is missing the bottom of the article.
+3. Download PNG and PDF. Confirm both files open, the default PDF has selectable text, and neither output is missing the bottom of the article.
 4. Try the image-preloading option on a page with lazy-loaded photographs. Confirm the debugging banner disappears afterward.
 5. If capture is blocked by Chrome, policy, or another attached debugger, confirm an explanation appears and the source page remains usable.
 
-The extension has not been installed automatically or published to the Chrome Web Store.
+The [official Chrome Web Store listing](https://chromewebstore.google.com/detail/leosnap-full-page-screens/nlncncmpiknacmfjlpaicbokinfbohbg) also provides an install path for this smoke test.

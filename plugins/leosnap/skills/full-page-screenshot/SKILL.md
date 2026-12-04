@@ -1,15 +1,16 @@
 ---
 name: full-page-screenshot
 description: Capture a complete webpage from the user's selected browser tab and save an image, with an optional paginated PDF. Use for requests to screenshot an entire page, save a long webpage, or export a webpage screenshot to PDF.
+license: MIT
 ---
 
 # Full-page screenshot
 
-Capture the rendered page the user can already access, including its photos, typography, and footer. If the user requests a PDF, default to numbered US Letter pages (8.5 × 11 in) with real, selectable text, which is also far smaller than an image-only PDF, and name the source URL on a closing page. When the user has selected text on the page and asks to stop there, end the capture at that selection. Use one continuous page only when asked. Keep the source image as a companion deliverable. Do not substitute a summary.
+Capture the rendered page the user can already access, including its photos, typography, and footer. If the user requests a PDF, prefer browser printing for selectable text on numbered US Letter pages (8.5 × 11 in). Keep the source image as a companion deliverable. For a request to stop at selected text, check whether the browser tools can capture and print to that boundary. Explain any unsupported boundary before delivering a longer capture. Use one continuous PDF page only when asked.
 
 ## Capture
 
-- Use the browser connection and selected-tab rules provided in the current session. Discover the current tab instead of persisting tab IDs or browser instance IDs in this skill. If required, read the tab context first. For browser control use the supplied CUA/browser runtime, not a separate automation connection.
+- Use the browser connection and selected-tab rules provided in the current session. Use the user's selected tab or open the URL they supplied when navigation is supported. If the session has no full-page capture tool or cannot save image artifacts, explain the missing capability and offer the Chrome extension or the converter for an existing image.
 - Read that runtime's screenshot guidance and use its documented full-page screenshot method. Prefer a single full-page capture over stitching viewport images.
 - Inspect the result at the top, middle, and bottom. A successful API response does not prove the full content was captured. Look for unloaded images, sticky bars obscuring paragraphs, focus-only skip-navigation overlays, horizontal cropping, or an abruptly cut footer.
 - When the visible result has these defects, return to the top, remove keyboard focus using an ordinary click in a harmless blank area, and recapture. If images are missing, scroll through the page using supported UI actions, then return to the top and capture. Bound scrolling on infinite feeds and describe the portion captured. Do not remove paywalls, consent requirements, or access barriers.
@@ -30,7 +31,7 @@ Resolve `scripts/` relative to this skill's folder. Node.js 18+ is required. The
 
 For PNG captures, preserve the original PNG and convert a temporary copy to RGB JPEG with an available local image converter (for example ImageMagick with `-background white -alpha remove -alpha off -colorspace sRGB -quality 90`), then pass that copy to the helper. Do not send screenshots to external conversion or OCR services. If a local OCR tool such as `ocrmypdf` is already installed, it may be run on the helper's output to add a searchable text layer; do not install one unasked. If local conversion is unavailable, deliver the screenshot and state what prevents the PDF export.
 
-Verify the PDF opens, has Letter-size pages, and covers the whole capture. When Poppler is available, use `pdfinfo`, check a text PDF with `pdftotext`, and render with `pdftoppm`; inspect the first, a middle, and the last page for missing regions or blank output. State whether the delivered PDF has selectable text or image-based text. With `--continuous`, extremely tall images use smaller page units to remain within conventional PDF page limits while preserving embedded pixels.
+Verify the PDF opens and covers the capture. Check the paper size for paginated output. When Poppler is available, use `pdfinfo`, check a text PDF with `pdftotext`, and render with `pdftoppm`. Inspect the first, a middle, and the last page for missing regions or blank output. State whether the delivered PDF has selectable text or image-based text. With `--continuous`, extremely tall images use smaller page units to remain within conventional PDF page limits while preserving embedded pixels.
 
 ## Handoff
 
@@ -38,4 +39,4 @@ Link the finished PDF and image in the final response using the session's suppor
 
 ## Companion extension
 
-When the user has installed the LeoSnap extension (formerly Full Page Capture), they can use its toolbar button, then download PNG or PDF from its preview. Its temporary debugger attachment can conflict with other automation on that tab; finish or release the automation session before asking the user to use the extension. Extension installation is a separate browser action and is not implied by a request merely to take a screenshot.
+The [LeoSnap Chrome extension](https://chromewebstore.google.com/detail/leosnap-full-page-screens/nlncncmpiknacmfjlpaicbokinfbohbg) offers full-page PNG and PDF capture from its toolbar button. The user can install it from that listing. Its temporary debugger attachment can conflict with other automation on the same tab. Finish or release the automation session before asking the user to use the extension.
