@@ -8,15 +8,15 @@ LeoSnap: Full Page Screenshot & PDF
 
 ## Short description (from the manifest, 132 characters maximum)
 
-Capture a whole webpage as a PNG or a PDF with real text. Runs on your device. Free and open source.
+Capture a whole webpage as a PNG or a PDF with real text. Runs on your device. Free under MITNC-1.0.
 
 ## Detailed description
 
 LeoSnap captures an entire webpage, from the top to the very bottom, not just the part you can see. Save it as a sharp PNG image or as a PDF with real text. Everything happens on your own device.
 
-FREE AND COMPLETELY OPEN SOURCE
+FREE WITH SOURCE AVAILABLE
 
-LeoSnap is free, with no ads, no paid tier, and no tracking. All of its code is public under the MIT licence, so anyone can read exactly what it does, and reuse or adapt it:
+LeoSnap is free, with no ads, no paid tier, and no tracking. You can read the code and review the MITNC-1.0 terms here.
 https://github.com/LeoHChen/LeoSnap
 
 Missing something? Feature requests are very welcome. Tell me what you would like it to do, or report a page that did not capture well:

@@ -81,7 +81,7 @@ code { font: 0.9em ui-monospace, "SF Mono", Menlo, Consolas, monospace; backgrou
 .sample { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; }
 .sample p { margin: 0; }
 
-/* Free and open source */
+/* Free under MITNC-1.0 */
 .free { background: linear-gradient(180deg, #1d6250, var(--deep)); color: var(--cream); border-top: 0; }
 .free a { color: var(--cream); }
 .free a:focus-visible { outline-color: var(--amber); }

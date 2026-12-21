@@ -11,7 +11,7 @@ npm test
 npm run package:agent
 ```
 
-`dist/leosnap-agent-v<version>.zip` has the plugin manifests at the archive root. `dist/leosnap-skill-v<version>.zip` contains the `full-page-screenshot/` directory for tools that accept a skill ZIP. Both carry the MIT license. Before releasing, install each relevant package in a clean profile and request an image and PDF of the [LeoSnap homepage](https://www.leochen.net/LeoSnap/). Confirm both files open, the image includes the footer, and the agent accurately reports whether the PDF has selectable text. To exercise the fallback independently, convert an existing JPEG without a browser. See the [converter command](../README.md#convert-an-existing-screenshot-to-pdf).
+`dist/leosnap-agent-v<version>.zip` has the plugin manifests at the archive root. `dist/leosnap-skill-v<version>.zip` contains the `full-page-screenshot/` directory for tools that accept a skill ZIP. Both carry MITNC-1.0. Before releasing, install each relevant package in a clean profile and request an image and PDF of the [LeoSnap homepage](https://www.leochen.net/LeoSnap/). Confirm both files open, the image includes the footer, and the agent accurately reports whether the PDF has selectable text. To exercise the fallback independently, convert an existing JPEG without a browser. See the [converter command](../README.md#convert-an-existing-screenshot-to-pdf).
 
 When releasing, keep the two manifest versions in sync, tag the release commit (for example, `agent-v0.1.0`), and attach both ZIPs to its GitHub release. Set `--latest=false` when creating the agent release with `gh release create` so the extension’s latest-release download link keeps working. Keep the skill folder name stable so existing install commands continue to work.
 
@@ -27,10 +27,10 @@ When releasing, keep the two manifest versions in sync, tag the release commit (
 
 ## Launch copy
 
-**Short description** · Save an entire webpage as a screenshot or a paginated PDF. Free and open source.
+**Short description** · Save an entire webpage as a screenshot or a paginated PDF. Free under MITNC-1.0.
 
 **Demo** · Capture a long article. Show the first and last parts of the same PNG, then search for a phrase in the PDF. Use the existing [sample PNG](https://www.leochen.net/LeoSnap/sample/leosnap-sample.png) and [sample PDF](https://www.leochen.net/LeoSnap/sample/leosnap-sample.pdf) as evidence, and link directly to the [Chrome Web Store](https://chromewebstore.google.com/detail/leosnap-full-page-screens/nlncncmpiknacmfjlpaicbokinfbohbg) and [agent installs](../README.md#install-for-agents).
 
-**Announcement** · I built LeoSnap to save long webpages without losing the footer or turning every PDF into an image. It’s free and MIT-licensed. The Chrome extension saves full-page PNGs and searchable PDFs on your device. There’s also a companion skill for agents with browser capture tools. Try the sample PDF, or tell me which page you’d like it to handle better.
+**Announcement** · I built LeoSnap to save long webpages without losing the footer or turning every PDF into an image. It’s free and licensed under MITNC-1.0. The Chrome extension saves full-page PNGs and searchable PDFs on your device. There’s also a companion skill for agents with browser capture tools. Try the sample PDF, or tell me which page you’d like it to handle better.
 
 Use `chrome-extension`, `screenshot`, `full-page-screenshot`, `pdf`, and `agent-skills` as GitHub topics. Point the repository’s Website field to [the LeoSnap homepage](https://www.leochen.net/LeoSnap/) so visitors can try the sample and choose an install route.

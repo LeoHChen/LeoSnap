@@ -8,7 +8,7 @@ LeoSnap captures a whole webpage as a PNG or a paginated PDF with selectable tex
 
 Chrome extension version **0.6.1**. See the [changelog](CHANGELOG.md).
 
-LeoSnap is free and completely open source: all of its code is in this repository, under the [MIT licence](LICENSE). **Feature requests are welcome.** If there is something you would like it to do, or a page that did not capture well, [open an issue](https://github.com/LeoHChen/LeoSnap/issues).
+LeoSnap is free and its source is available under [MITNC-1.0](LICENSE). **Feature requests are welcome.** If there is something you would like it to do, or a page that did not capture well, [open an issue](https://github.com/LeoHChen/LeoSnap/issues).
 
 ## Features
 
@@ -171,4 +171,4 @@ Chrome API references: [chrome.debugger](https://developer.chrome.com/docs/exten
 
 ## Licence
 
-LeoSnap is released under the [MIT licence](LICENSE): you may use, copy, change, and redistribute it, including commercially, as long as the copyright and licence notice stay with it.
+The original software is available under [MITNC-1.0](LICENSE), which excludes Anthropic and the other parties defined in Section 2.

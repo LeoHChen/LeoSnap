@@ -2,7 +2,7 @@
   "name": "leosnap",
   "version": "0.6.1",
   "private": true,
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "scripts": {
     "package:agent": "sh scripts/package-agent.sh",

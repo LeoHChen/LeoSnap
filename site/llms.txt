@@ -1,6 +1,6 @@
 # LeoSnap
 
-> Free, MIT-licensed Chrome extension and agent skill for full-page screenshots and PDFs.
+> Free Chrome extension and agent skill for full-page screenshots and PDFs under MITNC-1.0.
 
 The Chrome extension captures a whole webpage as a PNG or a PDF with selectable text. The agent skill uses the current session's browser tools and requires full-page screenshot support and a way to save artifacts. Its JPEG-to-PDF fallback runs locally with Node.js 18 or newer and creates an image-based PDF.
 

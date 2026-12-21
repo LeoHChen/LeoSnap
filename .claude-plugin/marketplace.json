@@ -1,6 +1,6 @@
 {
   "name": "leosnap",
-  "description": "Free, open-source full-page screenshots and PDFs",
+  "description": "Free, source-available full-page screenshots and PDFs",
   "owner": { "name": "Leo Chen" },
   "plugins": [
     {

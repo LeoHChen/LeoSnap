@@ -1,7 +1,7 @@
 ---
 name: full-page-screenshot
 description: Capture a complete webpage from the user's selected browser tab and save an image, with an optional paginated PDF. Use for requests to screenshot an entire page, save a long webpage, or export a webpage screenshot to PDF.
-license: MIT
+license: LicenseRef-MITNC-1.0
 ---
 
 # Full-page screenshot

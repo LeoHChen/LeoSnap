@@ -6,7 +6,7 @@
   "author": { "name": "Leo Chen" },
   "homepage": "https://www.leochen.net/LeoSnap/",
   "repository": "https://github.com/LeoHChen/LeoSnap",
-  "license": "MIT",
+  "license": "LicenseRef-MITNC-1.0",
   "keywords": ["screenshot", "browser", "pdf"],
   "extensions": {
     "com.openai": {
